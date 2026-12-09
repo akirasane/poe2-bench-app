@@ -5,6 +5,7 @@ const norm = (u) => { try { const x = new URL(u); return x.origin + x.pathname.r
 const path = (u) => { try { return new URL(u).pathname.replace(/\/$/, ""); } catch { return u; } };
 
 let ws = null;
+let status = "ยังไม่ได้ใส่ token";   // shown in the popup
 const expected = [];        // URLs the app says it opened
 const tracked = new Set();  // tab ids matched to those URLs
 const tabLink = new Map();  // tab id -> the library URL the app opened it from
@@ -14,9 +15,10 @@ const send = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 async function connect() {
   if (ws && ws.readyState <= 1) return;
   const { token } = await ext.storage.local.get("token");
-  if (!token) return;
+  if (!token) { status = "ยังไม่ได้ใส่ token"; return; }
+  status = "กำลังเชื่อมต่อ…";
   ws = new WebSocket(`ws://127.0.0.1:${PORT}/?token=${encodeURIComponent(token)}`);
-  ws.onopen = () => send({ type: "hello", browser: navigator.userAgent, version: ext.runtime.getManifest().version });
+  ws.onopen = () => { status = "เชื่อมต่อแล้ว"; send({ type: "hello", browser: navigator.userAgent, version: ext.runtime.getManifest().version }); };
   ws.onmessage = async (e) => {
     const m = JSON.parse(e.data);
     if (m.cmd === "expect") expected.push(m.url);
@@ -28,7 +30,8 @@ async function connect() {
       if (ids.length) await ext.tabs.remove(ids);
     }
   };
-  ws.onclose = () => { ws = null; };
+  ws.onerror = () => { status = "เชื่อมต่อไม่ได้ · แอปต้องเปิดอยู่ และ token ต้องตรงกับในแอป"; };
+  ws.onclose = (e) => { ws = null; if (status === "เชื่อมต่อแล้ว") status = `หลุดการเชื่อมต่อ (code ${e.code})`; };
 }
 
 ext.tabs.onUpdated.addListener((id, change, tab) => {
@@ -53,7 +56,8 @@ ext.tabs.onActivated.addListener(({ tabId }) => {
   if (url) send({ type: "active", url });
 });
 // Prices read by content.js: forward only for tabs the app opened, and only well-formed values.
-ext.runtime.onMessage.addListener((m, sender) => {
+ext.runtime.onMessage.addListener((m, sender, reply) => {
+  if (m?.type === "status") { reply({ status, version: ext.runtime.getManifest().version }); return; }
   if (m?.type !== "prices" || !Array.isArray(m.prices)) return;
   const url = tabLink.get(sender.tab?.id);
   if (!url) return;

@@ -27,6 +27,11 @@ export default function BridgePanel() {
         สถานะ: <b className={i.connected ? "text-ok" : "text-mute"}>{i.connected ? "เชื่อมต่อแล้ว" : "ยังไม่เชื่อมต่อ"}</b>
         {i.connected && ` · แท็บที่ยืนยันแล้ว ${i.seen}/${i.expected}`}
       </p>
+      {!i.connected && i.last_reject && (
+        <p role="alert" className="text-sm text-danger border-l-2 border-danger pl-3">
+          มีเบราว์เซอร์พยายามเชื่อมต่อแต่ถูกปฏิเสธ: <span className="font-mono">{i.last_reject}</span> · ถ้าเป็น token ให้คัดลอกจากด้านล่างไปวางใน extension อีกครั้ง
+        </p>
+      )}
       {i.connected && !i.ext_version && (
         <p role="alert" className="text-sm text-danger border-l-2 border-danger pl-3">
           extension ที่เชื่อมต่ออยู่เป็นเวอร์ชันเก่า จึงยังอ่านราคาไม่ได้ · เปิดหน้า extensions ของเบราว์เซอร์ แล้วกดรีโหลด (ปุ่มลูกศรวน) ที่ PoE2 Bench Bridge

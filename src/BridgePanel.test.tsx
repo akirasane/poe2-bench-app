@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", () => ({
   api: {
-    bridgeInfo: vi.fn(async () => ({ port: 47219, token: "abc", connected: true, seen: 2, expected: 3, ext_version: "" })),
+    bridgeInfo: vi.fn(async () => ({ port: 47219, token: "abc", connected: true, seen: 2, expected: 3, ext_version: "", last_reject: "" })),
     bridgeCloseAll: vi.fn(async () => {}),
   },
 }));
@@ -23,7 +23,7 @@ describe("BridgePanel", () => {
   });
 
   it("shows no warning once the extension reports its version", async () => {
-    vi.mocked(api.bridgeInfo).mockResolvedValueOnce({ port: 47219, token: "abc", connected: true, seen: 0, expected: 0, ext_version: "0.2.0" });
+    vi.mocked(api.bridgeInfo).mockResolvedValueOnce({ port: 47219, token: "abc", connected: true, seen: 0, expected: 0, ext_version: "0.2.0", last_reject: "" });
     render(<BridgePanel />);
     await screen.findByText(/เชื่อมต่อแล้ว/);
     expect(screen.queryByRole("alert")).toBeNull();

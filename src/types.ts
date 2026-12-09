@@ -76,4 +76,4 @@ export interface PriceReport {
   prices: { amount: number; currency: string }[];
   previous: string; saved: boolean; delta: PriceDelta | null; at: number;
 }
-export interface BridgeInfo { port: number; token: string; connected: boolean; seen: number; expected: number; ext_version: string }
+export interface BridgeInfo { port: number; token: string; connected: boolean; seen: number; expected: number; ext_version: string; last_reject: string }
