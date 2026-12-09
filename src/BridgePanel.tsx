@@ -27,6 +27,11 @@ export default function BridgePanel() {
         สถานะ: <b className={i.connected ? "text-ok" : "text-mute"}>{i.connected ? "เชื่อมต่อแล้ว" : "ยังไม่เชื่อมต่อ"}</b>
         {i.connected && ` · แท็บที่ยืนยันแล้ว ${i.seen}/${i.expected}`}
       </p>
+      {i.connected && !i.ext_version && (
+        <p role="alert" className="text-sm text-danger border-l-2 border-danger pl-3">
+          extension ที่เชื่อมต่ออยู่เป็นเวอร์ชันเก่า จึงยังอ่านราคาไม่ได้ · เปิดหน้า extensions ของเบราว์เซอร์ แล้วกดรีโหลด (ปุ่มลูกศรวน) ที่ PoE2 Bench Bridge
+        </p>
+      )}
       <p className="text-xs font-mono text-mute break-all">token: {i.token} (ใส่ใน extension ครั้งเดียว — ดู extension/README.md)</p>
       <div className="flex gap-2 items-center">
         <button className={btnDanger} disabled={!i.connected} onClick={close}>{armed ? "กดอีกครั้งเพื่อปิดแท็บทั้งหมด" : "ปิดแท็บที่แอปเปิด"}</button>

@@ -16,7 +16,7 @@ async function connect() {
   const { token } = await ext.storage.local.get("token");
   if (!token) return;
   ws = new WebSocket(`ws://127.0.0.1:${PORT}/?token=${encodeURIComponent(token)}`);
-  ws.onopen = () => send({ type: "hello", browser: navigator.userAgent });
+  ws.onopen = () => send({ type: "hello", browser: navigator.userAgent, version: ext.runtime.getManifest().version });
   ws.onmessage = async (e) => {
     const m = JSON.parse(e.data);
     if (m.cmd === "expect") expected.push(m.url);
