@@ -82,5 +82,4 @@ jobs:
           releaseBody: See the assets to download the Windows installer. Installed apps update themselves.
           releaseDraft: false
           prerelease: false
-          uploadUpdaterJson: true
           updaterJsonPreferNsis: true

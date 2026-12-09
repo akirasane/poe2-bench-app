@@ -12,6 +12,9 @@ Easiest: in the app, Runner → "ติดตั้ง extension" copies these f
 
 Then click the extension icon, paste the token from the app (Runner → Browser bridge), Save.
 
+## Prices
+On trade search pages opened by the app, the extension reads the first 3 listing prices from the loaded page (no extra requests) and sends them to the app, which saves them on the link and shows them in Runner → last tab. It needs permission to read `pathofexile.com/trade2/search` pages; after updating, reload the extension.
+
 ## Limits
 - Matches tabs by URL (same path if the site rewrites the query), so a link you opened by hand at the same time can be mistaken for an app tab.
 - "Close all" only closes tabs the app opened in the connected browser.

@@ -10,6 +10,7 @@ use poe2_core::{
     model::{Kind, Link},
 };
 use serde::Serialize;
+use tauri::Emitter;
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{Manager, State};
 
@@ -288,6 +289,20 @@ pub fn run() {
             app.manage(Store { lib: Mutex::new(lib), path, undo: Mutex::new(Vec::new()) });
             app.manage(run::RunState::default());
             let br = bridge::Bridge::new(bridge::load_token(&dir.join("bridge_token")));
+            let handle = app.handle().clone();
+            br.set_sink(move |v| {
+                // The tab's original library URL + the first listings read by the extension.
+                let (Some(url), Ok(prices)) = (v["url"].as_str(), serde_json::from_value::<Vec<poe2_core::price::Price>>(v["prices"].clone())) else { return };
+                let store = handle.state::<Store>();
+                let Ok(mut lib) = store.lib.lock() else { return };
+                if let Some(report) = lib.apply_prices(url, &prices) {
+                    if report.saved {
+                        let _ = lib.save(&store.path);
+                    }
+                    drop(lib);
+                    let _ = handle.emit("price", report);
+                }
+            });
             bridge::start(br.clone());
             app.manage(br);
             Ok(())

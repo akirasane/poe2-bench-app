@@ -68,4 +68,12 @@ export interface BuilderState {
 export interface StatEntry { id: string; text: string; type: string; group: string }
 export interface Built { url: string; query: unknown; len: number }
 
+export type PriceDelta =
+  | { kind: "no_previous" } | { kind: "same" } | { kind: "currency_differs" }
+  | { kind: "up"; diff: number; pct: number } | { kind: "down"; diff: number; pct: number };
+export interface PriceReport {
+  id: string; title: string; group: string; url: string;
+  prices: { amount: number; currency: string }[];
+  previous: string; saved: boolean; delta: PriceDelta | null; at: number;
+}
 export interface BridgeInfo { port: number; token: string; connected: boolean; seen: number; expected: number }
