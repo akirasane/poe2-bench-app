@@ -21,10 +21,12 @@ pub struct Bridge {
     expected: AtomicU32,
     /// Called with each `{"type":"prices",...}` message from the extension.
     sink: Mutex<Option<Box<dyn Fn(Value) + Send + Sync>>>,
+    /// Version from the connected extension's hello (empty = none yet, or a pre-0.2 extension).
+    ext_version: Mutex<String>,
 }
 
 #[derive(Serialize)]
-pub struct Info { pub port: u16, pub token: String, pub connected: bool, pub seen: u32, pub expected: u32 }
+pub struct Info { pub port: u16, pub token: String, pub connected: bool, pub seen: u32, pub expected: u32, pub ext_version: String }
 
 impl Bridge {
     pub fn new(token: String) -> Arc<Self> { Arc::new(Bridge { token, ..Default::default() }) }
@@ -41,7 +43,7 @@ impl Bridge {
         if self.send(json!({ "cmd": "close_all" })) { Ok(()) } else { Err("ยังไม่ได้เชื่อมต่อ extension".into()) }
     }
     pub fn info(&self) -> Info {
-        Info { port: PORT, token: self.token.clone(), connected: self.connected(), seen: self.seen.load(Ordering::SeqCst), expected: self.expected.load(Ordering::SeqCst) }
+        Info { port: PORT, token: self.token.clone(), connected: self.connected(), seen: self.seen.load(Ordering::SeqCst), expected: self.expected.load(Ordering::SeqCst), ext_version: self.ext_version.lock().unwrap().clone() }
     }
 }
 
@@ -62,6 +64,7 @@ fn handle(b: &Bridge, stream: TcpStream) {
     let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(200)));
     let (tx, rx) = mpsc::channel::<String>();
     *b.tx.lock().unwrap() = Some(tx);
+    b.ext_version.lock().unwrap().clear();
     loop {
         while let Ok(m) = rx.try_recv() {
             if ws.send(Message::text(m)).is_err() { *b.tx.lock().unwrap() = None; return; }
@@ -70,6 +73,9 @@ fn handle(b: &Bridge, stream: TcpStream) {
             Ok(Message::Text(t)) => {
                 if let Ok(v) = serde_json::from_str::<Value>(&t) {
                     if v["type"] == "tab" && v["event"] == "opened" { b.seen.fetch_add(1, Ordering::SeqCst); }
+                    if v["type"] == "hello" {
+                        *b.ext_version.lock().unwrap() = v["version"].as_str().unwrap_or("").to_string();
+                    }
                     if v["type"] == "prices" {
                         if let Some(f) = b.sink.lock().unwrap().as_ref() { f(v); }
                     }
@@ -144,6 +150,9 @@ mod tests {
         }
         ws.send(Message::text(r#"{"type":"tab","event":"opened","url":"u"}"#)).unwrap();
         assert!(wait(|| b.info().seen == 1));
+        assert_eq!(b.info().ext_version, "", "no version before hello");
+        ws.send(Message::text(r#"{"type":"hello","browser":"t","version":"0.2.0"}"#)).unwrap();
+        assert!(wait(|| b.info().ext_version == "0.2.0"));
         let got = Arc::new(Mutex::new(Vec::<Value>::new()));
         let g2 = got.clone();
         b.set_sink(move |v| g2.lock().unwrap().push(v));
