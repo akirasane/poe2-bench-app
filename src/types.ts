@@ -1,0 +1,71 @@
+export type Kind = "gz" | "q" | "other";
+
+export type Link = {
+  id: string;
+  url: string;
+  title: string;
+  group: string;
+  cat: string;
+  tags: string[];
+  prio: number;
+  on: boolean;
+  notes: string;
+  price: string;
+  last: number;
+  opens: number;
+  added: number;
+};
+
+export type LinkView = Link & { kind: Kind; league: string };
+export type Library = { links: LinkView[]; meta: { dup: number; days: Record<string, number> } };
+export type ImportResult = { added: number; dup: number; total: number };
+
+export type Bulk =
+  | { op: "group"; value: string }
+  | { op: "tag"; value: string }
+  | { op: "prio"; value: number }
+  | { op: "on"; value: boolean };
+
+export type PlanSettings = { delay: number; rand: number; bs: number; ps: number; brk: number; alert: number; shuffle: number };
+export type BrowserProfile = {
+  id: string; name: string; exe: string; family: "chromium" | "firefox" | "custom";
+  profile?: string | null; args_template?: string | null;
+};
+export type RunArgs = {
+  settings: PlanSettings; target: number; start: number; order: string; max: number;
+  skip_hours: number; delay_start: number; browser: BrowserProfile | null; script: string | null;
+};
+export type Preview = { n: number; batches: number; secs: number; manual: number };
+
+export type RunEvent =
+  | { type: "started"; total: number }
+  | { type: "opened"; title: string; url: string; group: string; pos: number; total: number; opened: number; batch_no: number; batches: number; in_batch: number; batch_len: number; since_break: number }
+  | { type: "wait"; secs: number; kind: "start" | "delay" | "batch" | "restart" }
+  | { type: "alert"; at: number }
+  | { type: "break"; opened: number }
+  | { type: "finish"; opened: number; loops: number }
+  | { type: "stopped"; opened: number; resume_from: number }
+  | { type: "error"; msg: string }
+  | { type: "schedule"; state: string }
+  | { type: "log"; msg: string };
+
+export type BulkOps = {
+  league: string; status: string; scale: number; scale_stats: boolean; scale_eq: boolean;
+  drop_off: boolean; fmt: "keep" | "q" | "gz";
+};
+export type BulkItem = { id: string; title: string; kind: Kind; changes: string[]; new_url: string; skip: string };
+export type BulkPreview = { summary: { scope: number; will_change: number; skipped: number }; items: BulkItem[] };
+
+export interface BRange { min: number | null; max: number | null }
+export interface BFilt { id: string; min: number | null; max: number | null; weight: number | null; option: unknown; disabled: boolean }
+export interface BGroup { type: "and" | "not" | "count" | "weight"; min: number | null; disabled: boolean; filters: BFilt[] }
+export interface BuilderState {
+  league: string; status: string; fmt: string; category: string; custom_category: string; rarity: string;
+  name: string; type: string; ilvl: BRange; qual: BRange; req_lvl: BRange; eq: Record<string, BRange>;
+  price: BRange; price_cur: string; indexed: string; corrupted: string; identified: string; sort: string;
+  groups: BGroup[]; extra: Record<string, unknown>; extra_query: Record<string, unknown>;
+}
+export interface StatEntry { id: string; text: string; type: string; group: string }
+export interface Built { url: string; query: unknown; len: number }
+
+export interface BridgeInfo { port: number; token: string; connected: boolean; seen: number; expected: number }

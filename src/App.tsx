@@ -1,0 +1,70 @@
+import { useEffect, useState } from "react";
+import Builder from "./Builder";
+import BulkEdit from "./BulkEdit";
+import Library from "./Library";
+import Runner from "./Runner";
+import Tracker from "./Tracker";
+import UpdateCheck from "./UpdateCheck";
+
+const TABS = [
+  ["library", "Library", "คลังลิงก์ นำเข้า ค้นหา จัดการ", "M4 6h16M4 12h16M4 18h16"],
+  ["runner", "Runner", "เปิดแท็บเป็นชุด ตั้งเวลา สคริปต์", "M7 5l12 7-12 7z"],
+  ["tracker", "Tracker", "ติดตามการเช็ก ราคา และสถิติ", "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2"],
+  ["bulk", "Bulk edit", "แก้ลิงก์จำนวนมาก พร้อมดูตัวอย่าง", "M5 19l4-1 10-10-3-3L6 15z"],
+  ["builder", "Builder", "สร้างลิงก์ค้นหา trade ใหม่", "M4 20l8-8M14 4l6 6-3 3-6-6z"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>("library");
+  // Alt+1..5 switches tabs
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!e.altKey) return;
+      const t = TABS[Number(e.key) - 1];
+      if (t) { e.preventDefault(); setTab(t[0]); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+  const cur = TABS.find((t) => t[0] === tab)!;
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className="w-52 shrink-0 border-r border-bone/15 bg-panel flex flex-col sticky top-0 h-screen">
+        <div className="px-5 pt-6 pb-5 border-b border-bone/15">
+          <h1 className="font-display text-[30px] leading-none text-accent uppercase">PoE2<br />Bench</h1>
+        </div>
+        <nav className="flex flex-col py-2" role="tablist" aria-orientation="vertical">
+          {TABS.map(([id, label, , icon], i) => {
+            const on = tab === id;
+            return (
+              <button key={id} role="tab" aria-selected={on} onClick={() => setTab(id)} title={`Alt+${i + 1}`}
+                className={`h-11 px-5 flex items-center gap-3 text-left border-l-2 transition-colors cursor-pointer ${on ? "border-accent bg-accent/10 text-accent font-semibold" : "border-transparent text-soft hover:bg-raise hover:text-bone"}`}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={icon} /></svg>{label}
+                <kbd className="ml-auto font-mono text-[10px] opacity-50">{i + 1}</kbd>
+              </button>
+            );
+          })}
+        </nav>
+        <p className="mt-auto px-5 py-3 text-[11px] text-mute font-mono">Alt+1–5 สลับแท็บ</p>
+        <UpdateCheck />
+      </aside>
+
+      <main className="flex-1 min-w-0">
+        <header className="px-8 pt-7 pb-5 border-b border-bone/15">
+          <h2 className="font-display text-[32px] leading-normal uppercase tracking-[.03em]">{cur[1]}</h2>
+          <p className="text-mute mt-1">{cur[2]}</p>
+        </header>
+        <div className="px-8 py-6 max-w-[1400px]">
+          {/* Library + Runner stay mounted (run keeps updating). Tracker/Bulk remount on open so they show fresh data. */}
+          <div hidden={tab !== "library"}><Library /></div>
+          <div hidden={tab !== "runner"}><Runner /></div>
+          {tab === "tracker" && <Tracker />}
+          {tab === "bulk" && <BulkEdit />}
+          {tab === "builder" && <Builder />}
+        </div>
+      </main>
+    </div>
+  );
+}

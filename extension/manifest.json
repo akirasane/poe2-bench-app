@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "PoE2 Bench Bridge",
+  "version": "0.1.0",
+  "description": "Lets the PoE2 Bench desktop app confirm and close the trade tabs it opened. Talks only to 127.0.0.1.",
+  "permissions": ["tabs", "storage", "alarms"],
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "action": { "default_popup": "popup.html", "default_title": "PoE2 Bench Bridge" },
+  "browser_specific_settings": { "gecko": { "id": "poe2-bench-bridge@local", "strict_min_version": "121.0" } }
+}

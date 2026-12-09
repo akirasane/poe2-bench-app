@@ -1,0 +1,331 @@
+mod bridge;
+mod builder_cmds;
+mod run;
+mod script;
+use poe2_core::{
+    codec::parse_url,
+    import::parse_any,
+    library::{Bulk, Library, Meta},
+    model::{Kind, Link},
+};
+use serde::Serialize;
+use std::{path::PathBuf, sync::Mutex};
+use tauri::{Manager, State};
+
+/// Library held in memory, persisted to `<app data dir>/library.json` after every mutation.
+pub(crate) struct Store {
+    lib: Mutex<Library>,
+    path: PathBuf,
+    /// Single-level undo for Bulk edit: (link id, previous url).
+    undo: Mutex<Vec<(String, String)>>,
+}
+
+/// Link plus fields derived from the URL (the UI never parses URLs itself).
+#[derive(Serialize)]
+struct LinkView {
+    #[serde(flatten)]
+    link: Link,
+    kind: Kind,
+    league: String,
+}
+
+#[derive(Serialize)]
+struct LibraryView {
+    links: Vec<LinkView>,
+    meta: Meta,
+}
+
+#[derive(Serialize)]
+struct ImportResult {
+    added: usize,
+    dup: usize,
+    total: usize,
+}
+
+fn view(lib: &Library) -> LibraryView {
+    LibraryView {
+        links: lib
+            .links
+            .iter()
+            .map(|l| {
+                let p = parse_url(&l.url);
+                LinkView { link: l.clone(), kind: p.kind, league: p.league }
+            })
+            .collect(),
+        meta: lib.meta.clone(),
+    }
+}
+
+fn locked<'a>(s: &'a State<Store>) -> Result<std::sync::MutexGuard<'a, Library>, String> {
+    s.lib.lock().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn library_get(s: State<Store>) -> Result<LibraryView, String> {
+    let lib = locked(&s)?;
+    Ok(view(&lib))
+}
+
+#[tauri::command]
+fn library_import(name: String, text: String, s: State<Store>) -> Result<ImportResult, String> {
+    let mut lib = locked(&s)?;
+    let r = lib.add_links(&parse_any(&text, &name));
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(ImportResult { added: r.added, dup: r.dup, total: lib.links.len() })
+}
+
+#[tauri::command]
+fn library_update(link: Link, s: State<Store>) -> Result<bool, String> {
+    let mut lib = locked(&s)?;
+    let ok = lib.update(link);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(ok)
+}
+
+#[tauri::command]
+fn library_delete(ids: Vec<String>, s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let n = lib.delete(&ids);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+#[tauri::command]
+fn library_bulk(ids: Vec<String>, bulk: Bulk, s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let n = lib.bulk(&ids, &bulk);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+#[tauri::command]
+fn library_auto_name(ids: Vec<String>, s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let n = lib.auto_name(&ids);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+#[derive(Serialize)]
+struct LeagueOut {
+    changed: usize,
+    added: usize,
+    kept: usize,
+}
+
+#[tauri::command]
+fn library_change_league(ids: Vec<String>, leagues: Vec<String>, expand: bool, s: State<Store>) -> Result<LeagueOut, String> {
+    let mut lib = locked(&s)?;
+    let r = lib.change_league(&ids, &leagues, expand)?;
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(LeagueOut { changed: r.changed, added: r.added, kept: r.kept })
+}
+
+#[tauri::command]
+fn library_convert_gz(ids: Vec<String>, s: State<Store>) -> Result<(usize, usize), String> {
+    let mut lib = locked(&s)?;
+    let r = lib.convert_gz_to_q(&ids);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(r)
+}
+
+#[tauri::command]
+fn library_delete_spec(spec: String, s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let n = lib.delete_by_spec(&spec)?;
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+#[derive(Serialize)]
+struct BulkPreview {
+    summary: poe2_core::bulkedit::Summary,
+    /// Changed items only, first 150.
+    items: Vec<poe2_core::bulkedit::Item>,
+}
+
+#[tauri::command]
+fn bulk_preview(ids: Vec<String>, ops: poe2_core::bulkedit::Ops, s: State<Store>) -> Result<BulkPreview, String> {
+    let lib = locked(&s)?;
+    let plan = lib.bulk_plan(&ids, &ops);
+    let summary = poe2_core::bulkedit::summarize(&plan);
+    let items = plan.into_iter().filter(|i| i.skip.is_empty() && !i.changes.is_empty()).take(150).collect();
+    Ok(BulkPreview { summary, items })
+}
+
+#[tauri::command]
+fn bulk_apply(ids: Vec<String>, ops: poe2_core::bulkedit::Ops, s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let plan = lib.bulk_plan(&ids, &ops);
+    let undo = lib.bulk_apply(&plan);
+    let n = undo.len();
+    if n > 0 {
+        *s.undo.lock().map_err(|e| e.to_string())? = undo;
+        lib.save(&s.path).map_err(|e| e.to_string())?;
+    }
+    Ok(n)
+}
+
+#[tauri::command]
+fn bulk_undo(s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let undo = std::mem::take(&mut *s.undo.lock().map_err(|e| e.to_string())?);
+    let n = lib.bulk_undo(&undo);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+/// Tracker "checked": bump last/opens and today's counter.
+#[tauri::command]
+fn library_mark(id: String, s: State<Store>) -> Result<bool, String> {
+    let mut lib = locked(&s)?;
+    let Some(i) = lib.links.iter().position(|l| l.id == id) else { return Ok(false) };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    lib.mark_checked(i, now, &chrono::Local::now().format("%Y-%m-%d").to_string());
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn library_clear(s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let n = lib.clear();
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+#[tauri::command]
+fn library_export_json(s: State<Store>) -> Result<String, String> {
+    Ok(locked(&s)?.export_json())
+}
+
+#[tauri::command]
+fn browsers_detect() -> Vec<poe2_core::opener::BrowserProfile> {
+    run::detect_browsers()
+}
+
+#[tauri::command]
+fn script_check(src: String) -> Result<(), String> {
+    script::check(&src)
+}
+
+#[tauri::command]
+fn script_templates() -> Vec<(&'static str, &'static str)> {
+    script::TEMPLATES.to_vec()
+}
+
+#[tauri::command]
+fn run_start(app: tauri::AppHandle, args: run::RunArgs) -> Result<(), String> {
+    run::start_run(app, args)
+}
+
+#[tauri::command]
+fn run_stop(app: tauri::AppHandle) {
+    run::stop(&app)
+}
+
+#[tauri::command]
+fn run_continue(app: tauri::AppHandle) {
+    run::cont(&app)
+}
+
+#[tauri::command]
+fn run_preview(app: tauri::AppHandle, args: run::RunArgs) -> Result<run::Preview, String> {
+    run::preview(&app, &args)
+}
+
+#[tauri::command]
+fn run_test_open(app: tauri::AppHandle, browser: Option<poe2_core::opener::BrowserProfile>) -> Result<(), String> {
+    run::launch(&app, &browser, run::TEST_URL)
+}
+
+#[tauri::command]
+fn schedule_set(app: tauri::AppHandle, time: String, repeat: bool, args: run::RunArgs) -> Result<(), String> {
+    run::schedule(app, &time, repeat, args)
+}
+
+#[tauri::command]
+fn schedule_cancel(app: tauri::AppHandle) {
+    run::cancel_schedule(&app)
+}
+
+/// UI-owned settings blob (`settings.json` in the app data dir); core never reads it.
+#[tauri::command]
+fn settings_get(s: State<Store>) -> serde_json::Value {
+    std::fs::read(s.path.with_file_name("settings.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+#[tauri::command]
+fn settings_save(value: serde_json::Value, s: State<Store>) -> Result<(), String> {
+    let f = s.path.with_file_name("settings.json");
+    let tmp = f.with_extension("tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::rename(tmp, f).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn bridge_info(b: State<std::sync::Arc<bridge::Bridge>>) -> bridge::Info { b.info() }
+
+#[tauri::command]
+fn bridge_close_all(b: State<std::sync::Arc<bridge::Bridge>>) -> Result<(), String> { b.close_all() }
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let path = dir.join("library.json");
+            // A corrupt file aborts startup instead of being overwritten by an empty library.
+            let lib = Library::load(&path)?;
+            app.manage(Store { lib: Mutex::new(lib), path, undo: Mutex::new(Vec::new()) });
+            app.manage(run::RunState::default());
+            let br = bridge::Bridge::new(bridge::load_token(&dir.join("bridge_token")));
+            bridge::start(br.clone());
+            app.manage(br);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            library_get,
+            library_import,
+            library_update,
+            library_delete,
+            library_bulk,
+            library_auto_name,
+            library_clear,
+            bulk_preview,
+            bulk_apply,
+            bulk_undo,
+            library_mark,
+            library_change_league,
+            library_convert_gz,
+            library_delete_spec,
+            library_export_json,
+            browsers_detect,
+            run_start,
+            script_check,
+            script_templates,
+            run_stop,
+            run_continue,
+            run_preview,
+            run_test_open,
+            schedule_set,
+            schedule_cancel,
+            builder_cmds::stats_load,
+            builder_cmds::builder_default,
+            builder_cmds::builder_from_url,
+            builder_cmds::builder_build,
+            bridge_info,
+            bridge_close_all,
+            settings_get,
+            settings_save
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
