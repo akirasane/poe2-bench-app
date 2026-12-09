@@ -474,7 +474,12 @@ mod tests {
         std::thread::sleep(Duration::from_millis(1500)); // let the last sink process write
         let seen = std::fs::read_to_string(&log).unwrap();
         assert_eq!(seen.lines().count(), 6);
-        assert!(seen.lines().next().unwrap().ends_with("%7B%22i%22%3A0%7D"));
+        // Each open is a separate process; on a slow CI runner a later one can finish first, so check
+        // that every link was opened exactly once instead of the order they were written in.
+        for i in 0..6 {
+            let tag = format!("%7B%22i%22%3A{i}%7D");
+            assert_eq!(seen.lines().filter(|l| l.ends_with(&tag)).count(), 1, "link {i} opened once: {seen}");
+        }
         let waits: Vec<String> = events.lock().unwrap().iter().filter(|e| e["type"] == "wait").map(|e| e["kind"].as_str().unwrap().to_string()).collect();
         assert!(waits.contains(&"batch".to_string()) && waits.contains(&"delay".to_string()), "{waits:?}");
         let lib = h.state::<Store>().lib.lock().unwrap().clone();
