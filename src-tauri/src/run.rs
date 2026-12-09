@@ -428,10 +428,14 @@ mod tests {
     fn driver_opens_pauses_breaks_continues_and_marks() {
         let dir = std::env::temp_dir().join("poe2bench-run-test");
         std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("opened.txt");
-        let _ = std::fs::remove_file(&log);
+        let log = dir.join("opened");
+        let _ = std::fs::remove_dir_all(&log);
+        std::fs::create_dir_all(&log).unwrap();
         let sink = dir.join("sink.py");
-        std::fs::write(&sink, format!("import sys\nopen(r'{}','a').write(sys.argv[1]+chr(10))\n", log.display())).unwrap();
+        // one file per invocation: concurrent appends to a shared file lose lines on Windows
+        std::fs::write(&sink, format!("import sys,os,uuid
+open(os.path.join(r'{}',uuid.uuid4().hex),'w').write(sys.argv[1]+chr(10))
+", log.display())).unwrap();
 
         let app = mock_builder().build(mock_context(noop_assets())).unwrap();
         let mut lib = Library::default();
@@ -526,11 +530,12 @@ mod tests {
     fn setup(name: &str, n: usize) -> (tauri::App<MockRuntime>, Evs, RunArgs, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("opened.txt");
-        let _ = std::fs::remove_file(&log);
+        let log = dir.join("opened");
+        let _ = std::fs::remove_dir_all(&log);
+        std::fs::create_dir_all(&log).unwrap();
         let sink = dir.join("sink.py");
-        std::fs::write(&sink, format!("import sys
-open(r'{}','a').write(sys.argv[1]+chr(10))
+        std::fs::write(&sink, format!("import sys,os,uuid
+open(os.path.join(r'{}',uuid.uuid4().hex),'w').write(sys.argv[1]+chr(10))
 ", log.display())).unwrap();
         let app = mock_builder().build(mock_context(noop_assets())).unwrap();
         let mut lib = Library::default();
@@ -553,11 +558,11 @@ open(r'{}','a').write(sys.argv[1]+chr(10))
     fn count(evs: &Evs, t: &str) -> usize {
         evs.lock().unwrap().iter().filter(|e| e["type"] == t).count()
     }
-    /// Read `path` once it has at least `n` lines (up to 20 s); returns whatever is there after that.
-    fn read_when_lines(path: &std::path::Path, n: usize) -> String {
+    /// Join the lines of every file in `dir` once there are at least `n` (up to 20 s); returns whatever is there after that.
+    fn read_when_lines(dir: &std::path::Path, n: usize) -> String {
         let t0 = std::time::Instant::now();
         loop {
-            let s = std::fs::read_to_string(path).unwrap_or_default();
+            let s: String = std::fs::read_dir(dir).map(|d| d.flatten().filter_map(|e| std::fs::read_to_string(e.path()).ok()).collect()).unwrap_or_default();
             if s.lines().count() >= n || t0.elapsed().as_secs() >= 20 { return s; }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -594,7 +599,7 @@ open(r'{}','a').write(sys.argv[1]+chr(10))
         wait_for(&evs, "finish", 20);
         // 4 opens with no sleep() in the script: guard forces >= 1 s between opens (3 gaps)
         assert!(t0.elapsed().as_secs_f64() >= 3.0, "rate guard: {:?}", t0.elapsed());
-        let seen = read_when_lines(&dir.join("opened.txt"), 4);
+        let seen = read_when_lines(&dir.join("opened"), 4);
         let urls: Vec<&str> = seen.lines().collect();
         assert_eq!(urls.len(), 4);
         for i in 0..4 {
