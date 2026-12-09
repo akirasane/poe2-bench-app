@@ -41,6 +41,8 @@ impl Bridge {
     pub fn expect(&self, url: &str) {
         if self.send(json!({ "cmd": "expect", "url": url })) { self.expected.fetch_add(1, Ordering::SeqCst); }
     }
+    /// Ask the extension to close the tabs it opened for this library URL.
+    pub fn close_url(&self, url: &str) -> bool { self.send(json!({ "cmd": "close_url", "url": url })) }
     pub fn close_all(&self) -> Result<(), String> {
         if self.send(json!({ "cmd": "close_all" })) { Ok(()) } else { Err("ยังไม่ได้เชื่อมต่อ extension".into()) }
     }

@@ -268,6 +268,24 @@ fn settings_save(value: serde_json::Value, s: State<Store>) -> Result<(), String
     std::fs::rename(tmp, f).map_err(|e| e.to_string())
 }
 
+/// Price-watch state (history, remembered listings, settings) kept in `watch.json`.
+pub(crate) struct WatchState {
+    store: Mutex<poe2_core::watch::Store>,
+    path: PathBuf,
+}
+
+#[tauri::command]
+fn watch_cfg_get(w: State<WatchState>) -> Result<poe2_core::watch::Cfg, String> {
+    Ok(w.store.lock().map_err(|e| e.to_string())?.cfg.clone())
+}
+
+#[tauri::command]
+fn watch_cfg_set(w: State<WatchState>, cfg: poe2_core::watch::Cfg) -> Result<(), String> {
+    let mut s = w.store.lock().map_err(|e| e.to_string())?;
+    s.cfg = poe2_core::watch::Cfg { drop_pct: cfg.drop_pct.clamp(0.0, 100.0), days: cfg.days.clamp(0.0, 30.0), auto_close: cfg.auto_close };
+    s.save(&w.path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn bridge_info(b: State<std::sync::Arc<bridge::Bridge>>) -> bridge::Info { b.info() }
 
@@ -289,6 +307,9 @@ pub fn run() {
             app.manage(Store { lib: Mutex::new(lib), path, undo: Mutex::new(Vec::new()) });
             app.manage(run::RunState::default());
             let br = bridge::Bridge::new(bridge::load_token(&dir.join("bridge_token")));
+            let watch_path = dir.join("watch.json");
+            app.manage(WatchState { store: Mutex::new(poe2_core::watch::Store::load(&watch_path)), path: watch_path });
+            let br_close = br.clone();
             let handle = app.handle().clone();
             // Last report per link (keyed by URL key), so switching to a tab can show it again.
             let cache = std::sync::Arc::new(Mutex::new(std::collections::HashMap::<String, poe2_core::library::PriceReport>::new()));
@@ -303,10 +324,30 @@ pub fn run() {
                     return;
                 }
                 // The tab's original library URL + the first listings read by the extension.
-                let (Some(url), Ok(prices)) = (v["url"].as_str(), serde_json::from_value::<Vec<poe2_core::price::Price>>(v["prices"].clone())) else { return };
+                // `items` (with listing ids) comes from extension >= 0.4; older ones only send `prices`.
+                let items: Vec<poe2_core::watch::Listing> = serde_json::from_value(v["items"].clone()).unwrap_or_default();
+                let prices: Vec<poe2_core::price::Price> = if items.is_empty() {
+                    serde_json::from_value(v["prices"].clone()).unwrap_or_default()
+                } else {
+                    items.iter().map(|i| poe2_core::price::Price { amount: i.amount, currency: i.currency.clone() }).collect()
+                };
+                let Some(url) = v["url"].as_str() else { return };
                 let store = handle.state::<Store>();
                 let Ok(mut lib) = store.lib.lock() else { return };
-                if let Some(report) = lib.apply_prices(url, &prices) {
+                if let Some(mut report) = lib.apply_prices(url, &prices) {
+                    if !items.is_empty() {
+                        let w = handle.state::<WatchState>();
+                        if let Ok(mut s) = w.store.lock() {
+                            let cfg = s.cfg.clone();
+                            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+                            let out = poe2_core::watch::evaluate(s.states.entry(parse_url(url).key).or_default(), &items, now, &cfg);
+                            let _ = s.save(&w.path);
+                            if out.close {
+                                br_close.close_url(url);
+                            }
+                            report.watch = Some(out);
+                        }
+                    }
                     if report.saved {
                         let _ = lib.save(&store.path);
                     }
@@ -352,6 +393,8 @@ pub fn run() {
             builder_cmds::builder_from_url,
             builder_cmds::builder_build,
             bridge_info,
+            watch_cfg_get,
+            watch_cfg_set,
             bridge_close_all,
             settings_get,
             settings_save,

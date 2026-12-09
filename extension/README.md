@@ -15,6 +15,9 @@ Then click the extension icon, paste the token from the app (Runner → Browser 
 ## Prices
 On trade search pages opened by the app, the extension reads the first 3 listing prices from the loaded page (no extra requests) and sends them to the app, which saves them on the link and shows them in Runner → last tab. It needs permission to read `pathofexile.com/trade2/search` pages; after updating, reload the extension.
 
+## Price watch
+The first 5 listings (cheapest first) are sent with their listing ids. The app averages the cheapest 4, compares with the average of the last few days, alerts on listings far below it (once per listing), and asks the extension to close a tab when no listing is new compared with the previous round. Only tabs the app opened are ever closed.
+
 ## Limits
 - Matches tabs by URL (same path if the site rewrites the query), so a link you opened by hand at the same time can be mistaken for an app tab.
 - "Close all" only closes tabs the app opened in the connected browser.
