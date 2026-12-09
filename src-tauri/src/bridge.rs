@@ -76,7 +76,7 @@ fn handle(b: &Bridge, stream: TcpStream) {
                     if v["type"] == "hello" {
                         *b.ext_version.lock().unwrap() = v["version"].as_str().unwrap_or("").to_string();
                     }
-                    if v["type"] == "prices" {
+                    if v["type"] == "prices" || v["type"] == "active" {
                         if let Some(f) = b.sink.lock().unwrap().as_ref() { f(v); }
                     }
                 }
@@ -159,6 +159,9 @@ mod tests {
         ws.send(Message::text(r#"{"type":"prices","url":"u","prices":[{"amount":1.0,"currency":"Exalted Orb"}]}"#)).unwrap();
         assert!(wait(|| got.lock().unwrap().len() == 1));
         assert_eq!(got.lock().unwrap()[0]["prices"][0]["currency"], "Exalted Orb");
+        ws.send(Message::text(r#"{"type":"active","url":"u"}"#)).unwrap();
+        assert!(wait(|| got.lock().unwrap().len() == 2));
+        assert_eq!(got.lock().unwrap()[1]["type"], "active");
         assert_eq!(b.info().expected, 1);
         b.close_all().unwrap();
         match ws.read().unwrap() {

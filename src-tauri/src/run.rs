@@ -471,8 +471,8 @@ mod tests {
             assert!(t0.elapsed().as_secs() < 30, "no finish: {:?}", events.lock().unwrap());
             std::thread::sleep(Duration::from_millis(100));
         }
-        std::thread::sleep(Duration::from_millis(1500)); // let the last sink process write
-        let seen = std::fs::read_to_string(&log).unwrap();
+        // each open is its own process: poll for the sink file instead of guessing a sleep
+        let seen = read_when_lines(&log, 6);
         assert_eq!(seen.lines().count(), 6);
         // Each open is a separate process; on a slow CI runner a later one can finish first, so check
         // that every link was opened exactly once instead of the order they were written in.
@@ -553,6 +553,15 @@ open(r'{}','a').write(sys.argv[1]+chr(10))
     fn count(evs: &Evs, t: &str) -> usize {
         evs.lock().unwrap().iter().filter(|e| e["type"] == t).count()
     }
+    /// Read `path` once it has at least `n` lines (up to 20 s); returns whatever is there after that.
+    fn read_when_lines(path: &std::path::Path, n: usize) -> String {
+        let t0 = std::time::Instant::now();
+        loop {
+            let s = std::fs::read_to_string(path).unwrap_or_default();
+            if s.lines().count() >= n || t0.elapsed().as_secs() >= 20 { return s; }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
     fn wait_for(evs: &Evs, t: &str, secs: u64) {
         let t0 = std::time::Instant::now();
         while count(evs, t) == 0 {
@@ -585,11 +594,13 @@ open(r'{}','a').write(sys.argv[1]+chr(10))
         wait_for(&evs, "finish", 20);
         // 4 opens with no sleep() in the script: guard forces >= 1 s between opens (3 gaps)
         assert!(t0.elapsed().as_secs_f64() >= 3.0, "rate guard: {:?}", t0.elapsed());
-        std::thread::sleep(Duration::from_millis(1500));
-        let seen = std::fs::read_to_string(dir.join("opened.txt")).unwrap();
+        let seen = read_when_lines(&dir.join("opened.txt"), 4);
         let urls: Vec<&str> = seen.lines().collect();
         assert_eq!(urls.len(), 4);
-        assert!(urls[0].ends_with("%3A0%7D") && urls[3].ends_with("%3A3%7D"), "{urls:?}");
+        for i in 0..4 {
+            let tag = format!("%3A{i}%7D");
+            assert_eq!(urls.iter().filter(|u| u.ends_with(&tag)).count(), 1, "link {i} opened once: {urls:?}");
+        }
         let lib = h.state::<Store>().lib.lock().unwrap().clone();
         assert!(lib.links.iter().all(|l| l.opens == 1), "marked in library");
         assert!(count(&evs, "alert") == 1);

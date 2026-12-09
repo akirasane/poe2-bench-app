@@ -1,7 +1,9 @@
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PriceDelta, PriceReport } from "./types";
-import { Panel } from "./ui";
+import { api } from "./api";
+import { beepEnd } from "./sound";
+import { Panel, Field, ctl } from "./ui";
 
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
@@ -16,18 +18,42 @@ export function describeDelta(d: PriceDelta | null, saved: boolean): { text: str
   }
 }
 
-/** Runner card: the tab that was just opened, its first listing prices, and the change vs the saved price. */
+const KEY = "poe2bench.dropAlertPct";
+
+/** Sound when the new first price is cheaper than the saved one by at least `pct` percent (0 = off). */
+export function shouldAlert(r: PriceReport, pct: number): boolean {
+  return pct > 0 && r.saved && r.delta?.kind === "down" && r.delta.pct >= pct;
+}
+
+/** Runner card: the tab that was just opened or switched to, its first listing prices, and the change vs the saved price. */
 export default function LastTab() {
   const [r, setR] = useState<PriceReport | null>(null);
+  const [pct, setPct] = useState(() => Number(localStorage.getItem(KEY)) || 0);
+  const pctRef = useRef(pct);
+  pctRef.current = pct;
+  useEffect(() => { localStorage.setItem(KEY, String(pct)); }, [pct]);
 
   useEffect(() => {
-    const un = listen<PriceReport>("price", (e) => setR(e.payload));
-    return () => { void un.then((u) => u()); };
+    // "price": a tab just finished loading (may sound the alert); "active": the user switched tabs (never does).
+    const subs = [
+      listen<PriceReport>("price", (e) => {
+        setR(e.payload);
+        if (shouldAlert(e.payload, pctRef.current)) {
+          api.settingsGet().then((s) => beepEnd(((s as { volume?: number } | null)?.volume ?? 30) / 100)).catch(() => beepEnd(0.3));
+        }
+      }),
+      listen<PriceReport>("active", (e) => setR(e.payload)),
+    ];
+    return () => { subs.forEach((s) => void s.then((u) => u())); };
   }, []);
 
   const d = r ? describeDelta(r.delta, r.saved) : null;
   return (
-    <Panel title="แท็บล่าสุด" hint="อ่านราคา 3 รายการแรกจากหน้าที่เปิด และบันทึกทับให้อัตโนมัติ (ต้องมี extension)">
+    <Panel title="แท็บล่าสุด" hint="อ่านราคา 3 รายการแรกจากหน้าที่เปิด และบันทึกทับให้อัตโนมัติ · สลับไปแท็บที่แอปเปิดไว้ การ์ดจะเปลี่ยนตาม (ต้องมี extension)">
+      <Field label="เสียงเตือนเมื่อถูกกว่าราคาเดิมอย่างน้อย (%) · 0 = ปิด" className="w-72">
+        <input className={ctl} type="number" min={0} max={100} step={1} value={pct}
+          onChange={(e) => setPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
+      </Field>
       {!r || !d ? (
         <p className="text-mute">ยังไม่มีข้อมูล · ต้องเชื่อมต่อ extension และเริ่มรันก่อน</p>
       ) : (

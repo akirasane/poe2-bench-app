@@ -47,6 +47,11 @@ ext.tabs.onRemoved.addListener((id) => {
   tabLink.delete(id);
   if (tracked.delete(id)) send({ type: "tab", event: "closed" });
 });
+// Tell the app which of its tabs the user is looking at, so its "last tab" card can follow.
+ext.tabs.onActivated.addListener(({ tabId }) => {
+  const url = tabLink.get(tabId);
+  if (url) send({ type: "active", url });
+});
 // Prices read by content.js: forward only for tabs the app opened, and only well-formed values.
 ext.runtime.onMessage.addListener((m, sender) => {
   if (m?.type !== "prices" || !Array.isArray(m.prices)) return;

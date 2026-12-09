@@ -1,12 +1,17 @@
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { PriceReport } from "./types";
 
-let emit: (p: PriceReport) => void = () => {};
+const handlers: Record<string, (p: PriceReport) => void> = {};
+const emit = (p: PriceReport, name = "price") => handlers[name](p);
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (_n: string, cb: (e: { payload: PriceReport }) => void) => { emit = (p) => cb({ payload: p }); return () => {}; }),
+  listen: vi.fn(async (n: string, cb: (e: { payload: PriceReport }) => void) => { handlers[n] = (p) => cb({ payload: p }); return () => {}; }),
 }));
-import LastTab, { describeDelta } from "./LastTab";
+vi.mock("./sound", () => ({ beepEnd: vi.fn() }));
+vi.mock("./api", () => ({ api: { settingsGet: vi.fn(async () => ({ volume: 50 })) } }));
+import { beepEnd } from "./sound";
+import LastTab, { describeDelta, shouldAlert } from "./LastTab";
 
 const base: PriceReport = {
   id: "l1", title: "Rare boots", group: "Boots", url: "u", at: Date.now(), saved: true, previous: "8 Exalted Orb",
@@ -31,5 +36,33 @@ describe("LastTab", () => {
     expect(describeDelta({ kind: "currency_differs" }, true).text).toMatch(/คนละสกุล/);
     expect(describeDelta({ kind: "no_previous" }, true).text).toMatch(/ยังไม่เคย/);
     expect(describeDelta(null, false).text).toMatch(/ไม่พบราคา/);
+  });
+
+  it("follows the active tab: an \"active\" event replaces the card", async () => {
+    render(<LastTab />);
+    await act(async () => emit(base));
+    await act(async () => emit({ ...base, title: "Other tab", id: "l2" }, "active"));
+    expect(screen.getByText("Other tab")).toBeInTheDocument();
+    expect(screen.queryByText("Rare boots")).toBeNull();
+  });
+
+  it("shouldAlert needs a saved drop of at least the threshold", () => {
+    expect(shouldAlert(base, 25)).toBe(true);
+    expect(shouldAlert(base, 26)).toBe(false);
+    expect(shouldAlert(base, 0)).toBe(false);
+    expect(shouldAlert({ ...base, delta: { kind: "up", diff: 1, pct: 50 } }, 10)).toBe(false);
+    expect(shouldAlert({ ...base, saved: false }, 10)).toBe(false);
+  });
+
+  it("beeps on a new price drop past the setting, not on tab switch", async () => {
+    localStorage.clear();
+    render(<LastTab />);
+    const box = screen.getByRole("spinbutton");
+    await userEvent.clear(box);
+    await userEvent.type(box, "20");
+    await act(async () => emit(base, "active"));
+    expect(beepEnd).not.toHaveBeenCalled();
+    await act(async () => emit(base));
+    await vi.waitFor(() => expect(beepEnd).toHaveBeenCalledWith(0.5));
   });
 });
