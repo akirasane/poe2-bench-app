@@ -20,7 +20,7 @@ function useArm(): [boolean, () => boolean] {
   }];
 }
 
-export default function Library() {
+export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
   const [links, setLinks] = useState<LinkView[]>([]);
   const [dup, setDup] = useState(0);
   const [f, setF] = useState<Filters>(emptyFilters);
@@ -39,7 +39,7 @@ export default function Library() {
   const [armSpec, clickSpec] = useArm();
 
   const refresh = () => api.get().then((l) => { setLinks(l.links); setDup(l.meta.dup); });
-  useEffect(() => void refresh(), []);
+  useEffect(() => void refresh(), [refreshKey]);
 
   const rows = useMemo(() => filterLinks(links, f), [links, f]);
   const pages = Math.max(1, Math.ceil(rows.length / PER));

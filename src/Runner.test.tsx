@@ -5,7 +5,7 @@ import type { RunEvent } from "./types";
 
 let emit: (e: RunEvent) => void = () => {};
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (_n: string, cb: (e: { payload: RunEvent }) => void) => { emit = (p) => cb({ payload: p }); return () => {}; }),
+  listen: vi.fn(async (n: string, cb: (e: { payload: RunEvent }) => void) => { if (n === "runner") emit = (p) => cb({ payload: p }); return () => {}; }),
 }));
 vi.mock("./sound", () => ({ beep: vi.fn(), startAlarm: vi.fn(() => vi.fn()) }));
 vi.mock("./api", () => ({

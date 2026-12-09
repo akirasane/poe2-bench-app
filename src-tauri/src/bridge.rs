@@ -19,6 +19,8 @@ pub struct Bridge {
     tx: Mutex<Option<mpsc::Sender<String>>>,
     seen: AtomicU32,
     expected: AtomicU32,
+    /// Called with each `{"type":"prices",...}` message from the extension.
+    sink: Mutex<Option<Box<dyn Fn(Value) + Send + Sync>>>,
 }
 
 #[derive(Serialize)]
@@ -26,6 +28,7 @@ pub struct Info { pub port: u16, pub token: String, pub connected: bool, pub see
 
 impl Bridge {
     pub fn new(token: String) -> Arc<Self> { Arc::new(Bridge { token, ..Default::default() }) }
+    pub fn set_sink(&self, f: impl Fn(Value) + Send + Sync + 'static) { *self.sink.lock().unwrap() = Some(Box::new(f)); }
     pub fn connected(&self) -> bool { self.tx.lock().unwrap().is_some() }
     fn send(&self, v: Value) -> bool {
         self.tx.lock().unwrap().as_ref().is_some_and(|t| t.send(v.to_string()).is_ok())
@@ -67,6 +70,9 @@ fn handle(b: &Bridge, stream: TcpStream) {
             Ok(Message::Text(t)) => {
                 if let Ok(v) = serde_json::from_str::<Value>(&t) {
                     if v["type"] == "tab" && v["event"] == "opened" { b.seen.fetch_add(1, Ordering::SeqCst); }
+                    if v["type"] == "prices" {
+                        if let Some(f) = b.sink.lock().unwrap().as_ref() { f(v); }
+                    }
                 }
             }
             Ok(Message::Close(_)) => break,
@@ -138,6 +144,12 @@ mod tests {
         }
         ws.send(Message::text(r#"{"type":"tab","event":"opened","url":"u"}"#)).unwrap();
         assert!(wait(|| b.info().seen == 1));
+        let got = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let g2 = got.clone();
+        b.set_sink(move |v| g2.lock().unwrap().push(v));
+        ws.send(Message::text(r#"{"type":"prices","url":"u","prices":[{"amount":1.0,"currency":"Exalted Orb"}]}"#)).unwrap();
+        assert!(wait(|| got.lock().unwrap().len() == 1));
+        assert_eq!(got.lock().unwrap()[0]["prices"][0]["currency"], "Exalted Orb");
         assert_eq!(b.info().expected, 1);
         b.close_all().unwrap();
         match ws.read().unwrap() {

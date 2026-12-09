@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import Builder from "./Builder";
 import BulkEdit from "./BulkEdit";
@@ -26,6 +27,13 @@ export default function App() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
+  }, []);
+  // A saved price changes the library: make the (always-mounted) Library reload.
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    let un: (() => void) | undefined, dead = false;
+    try { listen("price", () => setRev((n) => n + 1)).then((u) => { if (dead) u(); else un = u; }).catch(() => {}); } catch { /* no backend */ }
+    return () => { dead = true; un?.(); };
   }, []);
   const cur = TABS.find((t) => t[0] === tab)!;
 
@@ -58,7 +66,7 @@ export default function App() {
         </header>
         <div className="px-8 py-6 max-w-[1400px]">
           {/* Library + Runner stay mounted (run keeps updating). Tracker/Bulk remount on open so they show fresh data. */}
-          <div hidden={tab !== "library"}><Library /></div>
+          <div hidden={tab !== "library"}><Library refreshKey={rev} /></div>
           <div hidden={tab !== "runner"}><Runner /></div>
           {tab === "tracker" && <Tracker />}
           {tab === "bulk" && <BulkEdit />}
