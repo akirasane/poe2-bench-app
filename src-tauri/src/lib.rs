@@ -290,7 +290,18 @@ pub fn run() {
             app.manage(run::RunState::default());
             let br = bridge::Bridge::new(bridge::load_token(&dir.join("bridge_token")));
             let handle = app.handle().clone();
+            // Last report per link (keyed by URL key), so switching to a tab can show it again.
+            let cache = std::sync::Arc::new(Mutex::new(std::collections::HashMap::<String, poe2_core::library::PriceReport>::new()));
             br.set_sink(move |v| {
+                if v["type"] == "active" {
+                    // The user switched to a tab the app opened: show that tab's last report.
+                    let Some(url) = v["url"].as_str() else { return };
+                    let hit = cache.lock().ok().and_then(|c| c.get(&parse_url(url).key).cloned());
+                    if let Some(report) = hit {
+                        let _ = handle.emit("active", report);
+                    }
+                    return;
+                }
                 // The tab's original library URL + the first listings read by the extension.
                 let (Some(url), Ok(prices)) = (v["url"].as_str(), serde_json::from_value::<Vec<poe2_core::price::Price>>(v["prices"].clone())) else { return };
                 let store = handle.state::<Store>();
@@ -300,6 +311,9 @@ pub fn run() {
                         let _ = lib.save(&store.path);
                     }
                     drop(lib);
+                    if let Ok(mut c) = cache.lock() {
+                        c.insert(parse_url(url).key, report.clone());
+                    }
                     let _ = handle.emit("price", report);
                 }
             });

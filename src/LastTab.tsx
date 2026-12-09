@@ -16,18 +16,19 @@ export function describeDelta(d: PriceDelta | null, saved: boolean): { text: str
   }
 }
 
-/** Runner card: the tab that was just opened, its first listing prices, and the change vs the saved price. */
+/** Runner card: the tab that was just opened or switched to, its first listing prices, and the change vs the saved price. */
 export default function LastTab() {
   const [r, setR] = useState<PriceReport | null>(null);
 
   useEffect(() => {
-    const un = listen<PriceReport>("price", (e) => setR(e.payload));
-    return () => { void un.then((u) => u()); };
+    // "price": a tab just finished loading; "active": the user switched to a tab the app opened.
+    const subs = ["price", "active"].map((n) => listen<PriceReport>(n, (e) => setR(e.payload)));
+    return () => { subs.forEach((s) => void s.then((u) => u())); };
   }, []);
 
   const d = r ? describeDelta(r.delta, r.saved) : null;
   return (
-    <Panel title="แท็บล่าสุด" hint="อ่านราคา 3 รายการแรกจากหน้าที่เปิด และบันทึกทับให้อัตโนมัติ (ต้องมี extension)">
+    <Panel title="แท็บล่าสุด" hint="อ่านราคา 3 รายการแรกจากหน้าที่เปิด และบันทึกทับให้อัตโนมัติ · สลับไปแท็บที่แอปเปิดไว้ การ์ดจะเปลี่ยนตาม (ต้องมี extension)">
       {!r || !d ? (
         <p className="text-mute">ยังไม่มีข้อมูล · ต้องเชื่อมต่อ extension และเริ่มรันก่อน</p>
       ) : (

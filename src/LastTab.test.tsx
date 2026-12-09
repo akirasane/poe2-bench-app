@@ -2,9 +2,10 @@ import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PriceReport } from "./types";
 
-let emit: (p: PriceReport) => void = () => {};
+const handlers: Record<string, (p: PriceReport) => void> = {};
+const emit = (p: PriceReport, name = "price") => handlers[name](p);
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (_n: string, cb: (e: { payload: PriceReport }) => void) => { emit = (p) => cb({ payload: p }); return () => {}; }),
+  listen: vi.fn(async (n: string, cb: (e: { payload: PriceReport }) => void) => { handlers[n] = (p) => cb({ payload: p }); return () => {}; }),
 }));
 import LastTab, { describeDelta } from "./LastTab";
 
@@ -31,5 +32,13 @@ describe("LastTab", () => {
     expect(describeDelta({ kind: "currency_differs" }, true).text).toMatch(/คนละสกุล/);
     expect(describeDelta({ kind: "no_previous" }, true).text).toMatch(/ยังไม่เคย/);
     expect(describeDelta(null, false).text).toMatch(/ไม่พบราคา/);
+  });
+
+  it("follows the active tab: an \"active\" event replaces the card", async () => {
+    render(<LastTab />);
+    await act(async () => emit(base));
+    await act(async () => emit({ ...base, title: "Other tab", id: "l2" }, "active"));
+    expect(screen.getByText("Other tab")).toBeInTheDocument();
+    expect(screen.queryByText("Rare boots")).toBeNull();
   });
 });
