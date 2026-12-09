@@ -7,6 +7,7 @@ const path = (u) => { try { return new URL(u).pathname.replace(/\/$/, ""); } cat
 let ws = null;
 const expected = [];        // URLs the app says it opened
 const tracked = new Set();  // tab ids matched to those URLs
+const tabLink = new Map();  // tab id -> the library URL the app opened it from
 
 const send = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 
@@ -22,6 +23,7 @@ async function connect() {
     if (m.cmd === "close_all") {
       const ids = [...tracked];
       tracked.clear();
+      tabLink.clear();
       expected.length = 0;
       if (ids.length) await ext.tabs.remove(ids);
     }
@@ -36,12 +38,24 @@ ext.tabs.onUpdated.addListener((id, change, tab) => {
   let i = expected.findIndex((u) => norm(u) === norm(url));
   if (i < 0) i = expected.findIndex((u) => path(u) === path(url));
   if (i < 0) return;
+  tabLink.set(id, expected[i]);
   expected.splice(i, 1);
   tracked.add(id);
   send({ type: "tab", event: "opened", url });
 });
 ext.tabs.onRemoved.addListener((id) => {
+  tabLink.delete(id);
   if (tracked.delete(id)) send({ type: "tab", event: "closed" });
+});
+// Prices read by content.js: forward only for tabs the app opened, and only well-formed values.
+ext.runtime.onMessage.addListener((m, sender) => {
+  if (m?.type !== "prices" || !Array.isArray(m.prices)) return;
+  const url = tabLink.get(sender.tab?.id);
+  if (!url) return;
+  const prices = m.prices.slice(0, 3)
+    .filter((p) => p && Number.isFinite(p.amount) && typeof p.currency === "string")
+    .map((p) => ({ amount: p.amount, currency: p.currency.slice(0, 60) }));
+  send({ type: "prices", url, prices });
 });
 ext.storage.onChanged.addListener(() => { if (ws) ws.close(); connect(); });
 ext.alarms.create("reconnect", { periodInMinutes: 0.5 });

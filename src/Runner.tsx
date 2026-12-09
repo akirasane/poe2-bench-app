@@ -1,5 +1,6 @@
 import BridgePanel from "./BridgePanel";
 import ExtensionInstall from "./ExtensionInstall";
+import LastTab from "./LastTab";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "./api";
@@ -138,6 +139,8 @@ export default function Runner() {
         {run.title && <div className="truncate text-bone/80">{run.title}</div>}
         <div className="h-1.5 bg-bone/15"><div className={`h-1.5 ${running ? "bg-accent" : "bg-accent/70"} transition-[width]`} style={{ width: `${pct}%` }} /></div>
       </Panel>
+
+      <LastTab />
 
       <div className="grid xl:grid-cols-2 gap-5 items-start">
         <Panel title="เบราว์เซอร์" hint="แอปรู้แค่ว่าส่งคำสั่งเปิดแล้ว ยืนยัน/ปิด tab ต้องใช้ extension (Browser bridge ด้านล่าง)">

@@ -48,3 +48,28 @@ fn change_league_and_bulk_plan() {
     assert_eq!(parse_url(u).league, "Hardcore");
     assert_eq!(get_query(u).unwrap()["query"]["stats"][0]["filters"][0]["value"]["min"], 9);
 }
+
+#[test]
+fn prices_overwrite_first_three_and_compare_with_previous() {
+    use poe2_core::price::{Delta, Price};
+    let url = q_url("Standard", 7);
+    let mut lib = Library::default();
+    lib.add_links(&[Imported { url: url.clone(), group: "Bows".into(), link: None }]);
+    lib.links[0].price = "8 Exalted Orb".into();
+    let ex = |a: f64| Price { amount: a, currency: "Exalted Orb".into() };
+
+    let r = lib.apply_prices(&url, &[ex(6.0), ex(7.0), ex(9.0), ex(50.0)]).unwrap();
+    assert!(r.saved);
+    assert_eq!(r.prices.len(), 3, "only the first 3 are kept");
+    assert_eq!(r.previous, "8 Exalted Orb");
+    assert_eq!(r.delta, Some(Delta::Down { diff: 2.0, pct: 25.0 }));
+    assert_eq!(lib.links[0].price, "6 Exalted Orb · 7 Exalted Orb · 9 Exalted Orb");
+
+    // an empty read never wipes the saved price
+    let r = lib.apply_prices(&url, &[]).unwrap();
+    assert!(!r.saved && r.delta.is_none());
+    assert_eq!(lib.links[0].price, "6 Exalted Orb · 7 Exalted Orb · 9 Exalted Orb");
+
+    // a URL that is not in the library is ignored
+    assert!(lib.apply_prices(&q_url("Standard", 99), &[ex(1.0)]).is_none());
+}

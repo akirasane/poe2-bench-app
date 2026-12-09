@@ -1,5 +1,5 @@
 //! Library: in-memory link list with dedupe on import and atomic JSON persistence.
-use crate::{codec::{is_short_id, parse_url}, import::Imported, model::{Kind, Link}, plan::RunLog};
+use crate::{codec::{is_short_id, parse_url}, import::Imported, model::{Kind, Link}, plan::RunLog, price::{self, Delta, Price}};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, HashMap, HashSet}, fs, io, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
@@ -23,6 +23,23 @@ pub struct Meta {
 pub struct AddResult {
     pub added: usize,
     pub dup: usize,
+}
+
+/// Result of saving prices read from a just-opened tab (sent to the UI as the "last tab" card).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PriceReport {
+    pub id: String,
+    pub title: String,
+    pub group: String,
+    pub url: String,
+    /// First (up to 3) listing prices as read from the page.
+    pub prices: Vec<Price>,
+    /// Saved price text before this update.
+    pub previous: String,
+    /// Whether the link's price was overwritten (false when the page had no priced listing).
+    pub saved: bool,
+    pub delta: Option<Delta>,
+    pub at: u64,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -101,6 +118,31 @@ impl Library {
             }
         }
         Ok(RunLogResult { hit, miss })
+    }
+
+    /// Overwrite the price of the link behind `url` with the first 3 listing prices and compare the
+    /// first one with what was saved. `None` when no link matches (e.g. the tab was not from the library).
+    pub fn apply_prices(&mut self, url: &str, prices: &[Price]) -> Option<PriceReport> {
+        let key = parse_url(url).key;
+        let l = self.links.iter_mut().find(|l| parse_url(&l.url).key == key)?;
+        let prices: Vec<Price> = prices.iter().take(3).cloned().collect();
+        let previous = l.price.clone();
+        let delta = prices.first().map(|f| price::compare(&previous, f));
+        let saved = !prices.is_empty();
+        if saved {
+            l.price = price::format_prices(&prices);
+        }
+        Some(PriceReport {
+            id: l.id.clone(),
+            title: l.title.clone(),
+            group: l.group.clone(),
+            url: l.url.clone(),
+            prices,
+            previous,
+            saved,
+            delta,
+            at: now_ms(),
+        })
     }
 
     /// Replace a link by id (edit from the UI). Returns false if the id is unknown.
