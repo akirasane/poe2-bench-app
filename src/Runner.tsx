@@ -1,4 +1,5 @@
 import BridgePanel from "./BridgePanel";
+import ExtensionInstall from "./ExtensionInstall";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "./api";
@@ -214,6 +215,7 @@ export default function Runner() {
         <pre className="bg-ink border border-bone/15 p-3 h-48 overflow-auto font-mono text-xs text-bone/80" aria-label="log">{run.log.join("\n")}</pre>
       </Panel>
       <BridgePanel />
+      <ExtensionInstall />
     </section>
   );
 }

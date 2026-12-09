@@ -20,7 +20,7 @@ Your link library lives in the app data dir as `library.json`, never in this rep
 Optional golden tests read a private list of URLs from `samples/links.txt` (or `POE2_SAMPLE`); without it they are skipped.
 
 ## Browser bridge
-`extension/` is an optional browser extension that confirms opened tabs and can close them. See `extension/README.md`.
+`extension/` is an optional browser extension that confirms opened tabs and can close them. It ships inside the installer; in the app use Runner → "ติดตั้ง extension" (guided: prepares the files, opens the extensions page). Browsers do not allow silent installs, so the last click ("Load unpacked") is yours. See `extension/README.md`.
 
 ## Release
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (must match).
