@@ -3,7 +3,10 @@
 Lets the desktop app confirm that each opened link became a tab, and close them all.
 It connects only to `ws://127.0.0.1:47219` and needs the secret token shown in the app.
 
-## Install (unpacked)
+## Install
+Easiest: in the app, Runner → "ติดตั้ง extension" copies these files to the app data folder, opens your browser's extensions page and lists the steps.
+
+## Install by hand (unpacked)
 - Chrome / Edge / Opera / Opera GX: open `chrome://extensions` (Opera: `opera://extensions`), enable Developer mode, **Load unpacked**, pick this `extension/` folder.
 - Firefox: `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → pick `manifest.json` (temporary until signed).
 

@@ -1,5 +1,6 @@
 mod bridge;
 mod builder_cmds;
+mod extension;
 mod run;
 mod script;
 use poe2_core::{
@@ -324,7 +325,10 @@ pub fn run() {
             bridge_info,
             bridge_close_all,
             settings_get,
-            settings_save
+            settings_save,
+            extension::extension_prepare,
+            extension::extension_open_page,
+            extension::extension_reveal
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
