@@ -23,10 +23,12 @@ pub struct Bridge {
     sink: Mutex<Option<Box<dyn Fn(Value) + Send + Sync>>>,
     /// Version from the connected extension's hello (empty = none yet, or a pre-0.2 extension).
     ext_version: Mutex<String>,
+    /// Why the last connection attempt was refused ("origin"/"token"/handshake), for the UI.
+    last_reject: Mutex<String>,
 }
 
 #[derive(Serialize)]
-pub struct Info { pub port: u16, pub token: String, pub connected: bool, pub seen: u32, pub expected: u32, pub ext_version: String }
+pub struct Info { pub port: u16, pub token: String, pub connected: bool, pub seen: u32, pub expected: u32, pub ext_version: String, pub last_reject: String }
 
 impl Bridge {
     pub fn new(token: String) -> Arc<Self> { Arc::new(Bridge { token, ..Default::default() }) }
@@ -43,7 +45,7 @@ impl Bridge {
         if self.send(json!({ "cmd": "close_all" })) { Ok(()) } else { Err("ยังไม่ได้เชื่อมต่อ extension".into()) }
     }
     pub fn info(&self) -> Info {
-        Info { port: PORT, token: self.token.clone(), connected: self.connected(), seen: self.seen.load(Ordering::SeqCst), expected: self.expected.load(Ordering::SeqCst), ext_version: self.ext_version.lock().unwrap().clone() }
+        Info { port: PORT, token: self.token.clone(), connected: self.connected(), seen: self.seen.load(Ordering::SeqCst), expected: self.expected.load(Ordering::SeqCst), ext_version: self.ext_version.lock().unwrap().clone(), last_reject: self.last_reject.lock().unwrap().clone() }
     }
 }
 
@@ -57,10 +59,17 @@ fn authorize(req: &Request, token: &str) -> Result<(), &'static str> {
 fn handle(b: &Bridge, stream: TcpStream) {
     let cb = |req: &Request, resp: Response| -> Result<Response, ErrorResponse> {
         authorize(req, &b.token).map(|_| resp).map_err(|why| {
+            let origin = req.headers().get("origin").and_then(|v| v.to_str().ok()).unwrap_or("(none)");
+            *b.last_reject.lock().unwrap() = format!("{why} · origin {}", origin.chars().take(40).collect::<String>());
             http::Response::builder().status(403).body(Some(format!("forbidden: {why}"))).unwrap()
         })
     };
-    let Ok(mut ws) = tungstenite::accept_hdr(stream, cb) else { return };
+    let Ok(mut ws) = tungstenite::accept_hdr(stream, cb) else {
+        let mut r = b.last_reject.lock().unwrap();
+        if r.is_empty() { *r = "handshake ไม่สมบูรณ์".into(); }
+        return;
+    };
+    b.last_reject.lock().unwrap().clear();
     let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(200)));
     let (tx, rx) = mpsc::channel::<String>();
     *b.tx.lock().unwrap() = Some(tx);
@@ -138,11 +147,13 @@ mod tests {
 
         assert!(client(port, "bad", "chrome-extension://abc").is_err(), "wrong token rejected");
         assert!(client(port, "t0k", "https://evil.example").is_err(), "web page origin rejected");
+        assert!(wait(|| b.info().last_reject.starts_with("origin")), "reason shown: {}", b.info().last_reject);
         assert!(!b.connected());
         assert!(b.close_all().is_err());
 
         let mut ws = client(port, "t0k", "moz-extension://abc").expect("good client");
         assert!(wait(|| b.connected()));
+        assert_eq!(b.info().last_reject, "", "cleared after a good connection");
         b.expect("https://www.pathofexile.com/trade2/search/poe2/Standard/x");
         match ws.read().unwrap() {
             Message::Text(t) => assert_eq!(serde_json::from_str::<Value>(&t).unwrap()["cmd"], "expect"),
