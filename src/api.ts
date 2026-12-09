@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
+import type { WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
 
 export const api = {
   get: () => invoke<Library>("library_get"),
@@ -26,6 +26,8 @@ export const api = {
   testOpen: (browser: BrowserProfile | null) => invoke<void>("run_test_open", { browser }),
   scheduleSet: (time: string, repeat: boolean, args: RunArgs) => invoke<void>("schedule_set", { time, repeat, args }),
   scheduleCancel: () => invoke<void>("schedule_cancel"),
+  watchCfgGet: () => invoke<WatchCfg>("watch_cfg_get"),
+  watchCfgSet: (cfg: WatchCfg) => invoke<void>("watch_cfg_set", { cfg }),
   scriptCheck: (src: string) => invoke<void>("script_check", { src }),
   scriptTemplates: () => invoke<[string, string][]>("script_templates"),
   statsLoad: (refresh: boolean) => invoke<StatEntry[]>("stats_load", { refresh }),

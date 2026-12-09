@@ -71,9 +71,17 @@ export interface Built { url: string; query: unknown; len: number }
 export type PriceDelta =
   | { kind: "no_previous" } | { kind: "same" } | { kind: "currency_differs" }
   | { kind: "up"; diff: number; pct: number } | { kind: "down"; diff: number; pct: number };
+export interface WatchOutcome {
+  page_avg: { amount: number; currency: string } | null;
+  baseline: { amount: number; currency: string } | null;
+  samples: number;
+  alerts: { id: string; amount: number; currency: string }[];
+  new_items: number; first_round: boolean; close: boolean;
+}
+export interface WatchCfg { drop_pct: number; days: number; auto_close: boolean }
 export interface PriceReport {
   id: string; title: string; group: string; url: string;
   prices: { amount: number; currency: string }[];
-  previous: string; saved: boolean; delta: PriceDelta | null; at: number;
+  previous: string; saved: boolean; delta: PriceDelta | null; at: number; watch: WatchOutcome | null;
 }
 export interface BridgeInfo { port: number; token: string; connected: boolean; seen: number; expected: number; ext_version: string; last_reject: string }

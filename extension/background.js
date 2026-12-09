@@ -22,6 +22,11 @@ async function connect() {
   ws.onmessage = async (e) => {
     const m = JSON.parse(e.data);
     if (m.cmd === "expect") expected.push(m.url);
+    if (m.cmd === "close_url" && typeof m.url === "string") {
+      // The app found nothing new on this search: close only the tabs it opened for that URL.
+      const ids = [...tabLink].filter(([id, u]) => tracked.has(id) && u === m.url).map(([id]) => id);
+      if (ids.length) await ext.tabs.remove(ids);
+    }
     if (m.cmd === "close_all") {
       const ids = [...tracked];
       tracked.clear();
@@ -58,13 +63,13 @@ ext.tabs.onActivated.addListener(({ tabId }) => {
 // Prices read by content.js: forward only for tabs the app opened, and only well-formed values.
 ext.runtime.onMessage.addListener((m, sender, reply) => {
   if (m?.type === "status") { reply({ status, version: ext.runtime.getManifest().version }); return; }
-  if (m?.type !== "prices" || !Array.isArray(m.prices)) return;
+  if (m?.type !== "prices" || !Array.isArray(m.items)) return;
   const url = tabLink.get(sender.tab?.id);
   if (!url) return;
-  const prices = m.prices.slice(0, 3)
-    .filter((p) => p && Number.isFinite(p.amount) && typeof p.currency === "string")
-    .map((p) => ({ amount: p.amount, currency: p.currency.slice(0, 60) }));
-  send({ type: "prices", url, prices });
+  const items = m.items.slice(0, 5)
+    .filter((p) => p && typeof p.id === "string" && p.id.length <= 80 && Number.isFinite(p.amount) && typeof p.currency === "string")
+    .map((p) => ({ id: p.id, amount: p.amount, currency: p.currency.slice(0, 60) }));
+  send({ type: "prices", url, prices: items.slice(0, 3).map(({ amount, currency }) => ({ amount, currency })), items });
 });
 ext.storage.onChanged.addListener(() => { if (ws) ws.close(); connect(); });
 ext.alarms.create("reconnect", { periodInMinutes: 0.5 });

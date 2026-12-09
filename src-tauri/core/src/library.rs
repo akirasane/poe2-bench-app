@@ -40,6 +40,8 @@ pub struct PriceReport {
     pub saved: bool,
     pub delta: Option<Delta>,
     pub at: u64,
+    /// Result of the price watch for this round (None when the extension sent no listing ids).
+    pub watch: Option<crate::watch::Outcome>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -142,6 +144,7 @@ impl Library {
             saved,
             delta,
             at: now_ms(),
+            watch: None,
         })
     }
 

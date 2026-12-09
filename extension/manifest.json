@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PoE2 Bench Bridge",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Lets the PoE2 Bench desktop app confirm and close the trade tabs it opened, and read the first listing prices. Talks only to 127.0.0.1.",
   "permissions": [
     "tabs",

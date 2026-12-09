@@ -9,12 +9,16 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (n: string, cb: (e: { payload: PriceReport }) => void) => { handlers[n] = (p) => cb({ payload: p }); return () => {}; }),
 }));
 vi.mock("./sound", () => ({ beepEnd: vi.fn() }));
-vi.mock("./api", () => ({ api: { settingsGet: vi.fn(async () => ({ volume: 50 })) } }));
+vi.mock("./api", () => ({ api: {
+  settingsGet: vi.fn(async () => ({ volume: 50 })),
+  watchCfgGet: vi.fn(async () => ({ drop_pct: 20, days: 3, auto_close: true })),
+  watchCfgSet: vi.fn(async () => {}),
+} }));
 import { beepEnd } from "./sound";
 import LastTab, { describeDelta, shouldAlert } from "./LastTab";
 
 const base: PriceReport = {
-  id: "l1", title: "Rare boots", group: "Boots", url: "u", at: Date.now(), saved: true, previous: "8 Exalted Orb",
+  id: "l1", title: "Rare boots", group: "Boots", url: "u", at: Date.now(), saved: true, previous: "8 Exalted Orb", watch: null,
   prices: [{ amount: 6, currency: "Exalted Orb" }, { amount: 7, currency: "Exalted Orb" }, { amount: 9, currency: "Exalted Orb" }],
   delta: { kind: "down", diff: 2, pct: 25 },
 };
@@ -57,12 +61,31 @@ describe("LastTab", () => {
   it("beeps on a new price drop past the setting, not on tab switch", async () => {
     localStorage.clear();
     render(<LastTab />);
-    const box = screen.getByRole("spinbutton");
+    const box = screen.getByLabelText(/ราคาที่บันทึกไว้/);
     await userEvent.clear(box);
     await userEvent.type(box, "20");
     await act(async () => emit(base, "active"));
     expect(beepEnd).not.toHaveBeenCalled();
     await act(async () => emit(base));
     await vi.waitFor(() => expect(beepEnd).toHaveBeenCalledWith(0.5));
+  });
+
+  it("shows watch info, beeps once for a watch alert and saves settings", async () => {
+    localStorage.clear();
+    vi.mocked(beepEnd).mockClear();
+    render(<LastTab />);
+    const w = { page_avg: { amount: 5, currency: "Exalted Orb" }, baseline: { amount: 8, currency: "Exalted Orb" }, samples: 3,
+      alerts: [{ id: "z", amount: 5, currency: "Exalted Orb" }], new_items: 2, first_round: false, close: false };
+    await act(async () => emit({ ...base, watch: w }));
+    expect(screen.getByTestId("watch-info")).toHaveTextContent("5 Exalted Orb");
+    expect(screen.getByTestId("watch-info")).toHaveTextContent("3 รอบ");
+    expect(screen.getByRole("alert")).toHaveTextContent("ต่ำกว่าค่าเฉลี่ย");
+    expect(screen.getByTestId("watch-info")).toHaveTextContent("มีของใหม่ 2 ชิ้น");
+    await vi.waitFor(() => expect(beepEnd).toHaveBeenCalled());
+    await act(async () => emit({ ...base, watch: { ...w, alerts: [], new_items: 0, close: true } }));
+    expect(screen.getByTestId("watch-info")).toHaveTextContent("ปิดแท็บนี้อัตโนมัติแล้ว");
+    await userEvent.click(screen.getByRole("checkbox"));
+    const { api } = await import("./api");
+    expect(api.watchCfgSet).toHaveBeenLastCalledWith({ drop_pct: 20, days: 3, auto_close: false });
   });
 });

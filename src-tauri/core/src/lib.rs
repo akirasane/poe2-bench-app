@@ -10,3 +10,4 @@ pub mod plan;
 pub mod price;
 pub mod runner;
 pub mod util;
+pub mod watch;
