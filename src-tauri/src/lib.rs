@@ -29,6 +29,8 @@ struct LinkView {
     link: Link,
     kind: Kind,
     league: String,
+    /// Decoded stats and item filters (None for non-trade links).
+    bd: Option<poe2_core::facets::Breakdown>,
 }
 
 #[derive(Serialize)]
@@ -51,7 +53,7 @@ fn view(lib: &Library) -> LibraryView {
             .iter()
             .map(|l| {
                 let p = parse_url(&l.url);
-                LinkView { link: l.clone(), kind: p.kind, league: p.league }
+                LinkView { link: l.clone(), kind: p.kind, league: p.league, bd: poe2_core::facets::breakdown(&l.url) }
             })
             .collect(),
         meta: lib.meta.clone(),
@@ -74,6 +76,57 @@ fn library_import(name: String, text: String, s: State<Store>) -> Result<ImportR
     let r = lib.add_links(&parse_any(&text, &name));
     lib.save(&s.path).map_err(|e| e.to_string())?;
     Ok(ImportResult { added: r.added, dup: r.dup, total: lib.links.len() })
+}
+
+/// Paste into one group: every URL in `text` is added with `group` (headings in the text are ignored).
+#[tauri::command]
+fn library_add_to_group(group: String, text: String, s: State<Store>) -> Result<ImportResult, String> {
+    let mut lib = locked(&s)?;
+    let mut list = parse_any(&text, "paste");
+    for x in &mut list {
+        x.group = group.trim().to_string();
+        if let Some(l) = x.link.as_mut() {
+            l.group = x.group.clone();
+        }
+    }
+    let r = lib.add_links(&list);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(ImportResult { added: r.added, dup: r.dup, total: lib.links.len() })
+}
+
+#[tauri::command]
+fn library_rename_group(from: String, to: String, s: State<Store>) -> Result<usize, String> {
+    let mut lib = locked(&s)?;
+    let n = lib.rename_group(&from, &to);
+    lib.save(&s.path).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+/// Master data (leagues, categories, tags, stat aliases) in `master.json`.
+pub(crate) struct MasterState {
+    pub(crate) m: Mutex<poe2_core::master::Master>,
+    path: PathBuf,
+}
+
+/// Returns master data after adding whatever the library uses and master lacks (saved if it changed).
+#[tauri::command]
+fn master_get(m: State<MasterState>, s: State<Store>) -> Result<poe2_core::master::Master, String> {
+    let lib = locked(&s)?;
+    let mut g = m.m.lock().map_err(|e| e.to_string())?;
+    let before = g.clone();
+    g.seed_from(&lib);
+    if *g != before || !m.path.exists() {
+        g.save(&m.path).map_err(|e| e.to_string())?;
+    }
+    Ok(g.clone())
+}
+
+#[tauri::command]
+fn master_save(mut master: poe2_core::master::Master, m: State<MasterState>) -> Result<poe2_core::master::Master, String> {
+    master.normalize();
+    master.save(&m.path).map_err(|e| e.to_string())?;
+    *m.m.lock().map_err(|e| e.to_string())? = master.clone();
+    Ok(master)
 }
 
 #[tauri::command]
@@ -305,6 +358,8 @@ pub fn run() {
             // A corrupt file aborts startup instead of being overwritten by an empty library.
             let lib = Library::load(&path)?;
             app.manage(Store { lib: Mutex::new(lib), path, undo: Mutex::new(Vec::new()) });
+            let master_path = dir.join("master.json");
+            app.manage(MasterState { m: Mutex::new(poe2_core::master::Master::load(&master_path)?), path: master_path });
             app.manage(run::RunState::default());
             let br = bridge::Bridge::new(bridge::load_token(&dir.join("bridge_token")));
             let watch_path = dir.join("watch.json");
@@ -366,6 +421,10 @@ pub fn run() {
             library_get,
             library_import,
             library_update,
+            library_add_to_group,
+            library_rename_group,
+            master_get,
+            master_save,
             library_delete,
             library_bulk,
             library_auto_name,
@@ -389,6 +448,10 @@ pub fn run() {
             schedule_set,
             schedule_cancel,
             builder_cmds::stats_load,
+            builder_cmds::stats_status,
+            builder_cmds::stats_refresh,
+            builder_cmds::stats_auto,
+            builder_cmds::stats_ack,
             builder_cmds::builder_default,
             builder_cmds::builder_from_url,
             builder_cmds::builder_build,

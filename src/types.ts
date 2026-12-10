@@ -16,7 +16,8 @@ export type Link = {
   added: number;
 };
 
-export type LinkView = Link & { kind: Kind; league: string };
+/** `stale`: set by the Library when one of its stats is gone from, or reworded in, the trade stat list. */
+export type LinkView = Link & { kind: Kind; league: string; bd?: Breakdown | null; stale?: boolean };
 export type Library = { links: LinkView[]; meta: { dup: number; days: Record<string, number> } };
 export type ImportResult = { added: number; dup: number; total: number };
 
@@ -85,3 +86,17 @@ export interface PriceReport {
   previous: string; saved: boolean; delta: PriceDelta | null; at: number; watch: WatchOutcome | null;
 }
 export interface BridgeInfo { port: number; token: string; connected: boolean; seen: number; expected: number; ext_version: string; last_reject: string }
+
+export type Role = "req" | "wt" | "cnt" | "not" | "off";
+export interface StatRef { id: string; role: Role; weight: number | null; min: number | null; max: number | null; group_min: number | null }
+export interface Breakdown { stats: StatRef[]; category: string; base_type: string; eq: { key: string; min: number | null; max: number | null }[] }
+
+export interface MLeague { name: string; kind: "season" | "permanent" | string; archived: boolean }
+export interface MCategory { id: string; label: string; archived: boolean }
+export interface MTag { name: string; color: string; archived: boolean }
+export interface MAlias { id: string; short: string }
+export interface StatsCfg { auto: boolean; days: number }
+export interface Master { leagues: MLeague[]; default_league: string; categories: MCategory[]; tags: MTag[]; aliases: MAlias[]; stats: StatsCfg }
+export interface StatsDiff { at: number; added: number; removed: string[]; changed: { id: string; old: string; new: string }[] }
+export interface StatsStatus { fetched_at: number; count: number; auto: boolean; days: number; due: boolean; diff: StatsDiff | null }
+export interface StatsAuto { refreshed: boolean; error: string; status: StatsStatus }

@@ -8,6 +8,11 @@
 - Auto-update from an older installed version.
 
 ## Open work
+- Currency master data and exchange-rate comparison from a reference source (next; see PRICE-WATCH.md for what exists).
+- Master tab: rename entries in place (only add, archive, delete, set default today). Alias editing is add/delete.
+- Library redesign was built from the design mock; a side-by-side visual check in the real app is still pending.
+- Stat list: the game may keep a removed stat id under a new id; matching those up automatically is not done (only flagged).
+- Saved Library views (filter + group-by under a name); drag to reorder groups.
 - Builder presets (not ported from the legacy tool).
 - Tab matching by URL can confuse a hand-opened identical link; improve if it happens.
 - MSI target (needs WiX download); only NSIS now.

@@ -249,6 +249,28 @@ impl Library {
         done
     }
 
+    /// Rename group `from` to `to`; sub-groups (`from / x`) follow. Renaming onto an existing group merges.
+    /// Returns how many links changed.
+    pub fn rename_group(&mut self, from: &str, to: &str) -> usize {
+        let (from, to) = (from.trim(), to.trim());
+        if from.is_empty() || from == to {
+            return 0;
+        }
+        let sub = format!("{from} / ");
+        let mut n = 0;
+        for l in &mut self.links {
+            if l.group == from {
+                l.group = to.to_string();
+            } else if let Some(rest) = l.group.strip_prefix(&sub) {
+                l.group = if to.is_empty() { rest.to_string() } else { format!("{to} / {rest}") };
+            } else {
+                continue;
+            }
+            n += 1;
+        }
+        n
+    }
+
     pub fn clear(&mut self) -> usize {
         let n = self.links.len();
         self.links.clear();

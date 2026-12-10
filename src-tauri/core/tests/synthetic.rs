@@ -73,3 +73,15 @@ fn prices_overwrite_first_three_and_compare_with_previous() {
     // a URL that is not in the library is ignored
     assert!(lib.apply_prices(&q_url("Standard", 99), &[ex(1.0)]).is_none());
 }
+
+#[test]
+fn rename_group_moves_children_and_merges() {
+    let mut lib = Library::default();
+    let mk = |n: u32, g: &str| Imported { url: q_url("Standard", n), group: g.into(), link: None };
+    lib.add_links(&[mk(1, "CoC / Helmet"), mk(2, "CoC"), mk(3, "CoCx"), mk(4, "Any")]);
+    assert_eq!(lib.rename_group("CoC", "Crit"), 2);
+    let gs: Vec<&str> = lib.links.iter().map(|l| l.group.as_str()).collect();
+    assert_eq!(gs, ["Crit / Helmet", "Crit", "CoCx", "Any"], "prefix match needs the ' / ' boundary");
+    assert_eq!(lib.rename_group("Crit", "Any"), 2, "merge into existing group");
+    assert_eq!(lib.rename_group("Missing", "X"), 0);
+}

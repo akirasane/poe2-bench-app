@@ -13,3 +13,4 @@ Kinds in the app: `gz`, `q`, `other` (non-trade links).
 - Stat ids (`explicit.stat_…`) need `https://www.pathofexile.com/api/trade2/data/stats` for names (the Builder fetches and caches it as `stats.json`).
 - The Builder keeps `weight` groups, disabled filters and unknown extras when importing a link.
 - Bulk scale floors integer mins (it relaxes the search). Undo is single-level.
+- Real-world examples and edge cases: `URL-SAMPLES.md`.

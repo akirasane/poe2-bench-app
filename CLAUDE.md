@@ -16,6 +16,6 @@ Tauri v2 + React + TypeScript + Vite + Tailwind v4. See README.md for commands a
 - Updater key: private key never in repo (secret `TAURI_SIGNING_PRIVATE_KEY`); public key in `tauri.conf.json`.
 
 ## Docs
-Reference in `docs/` (index: `docs/README.md`): ARCHITECTURE, URL-FORMATS, BRIDGE, PRICE-WATCH, RUNNER, DECISIONS, RELEASING, ROADMAP. Update the matching doc when behaviour changes.
+Reference in `docs/` (index: `docs/README.md`): ARCHITECTURE, URL-FORMATS, URL-SAMPLES, MASTER-DATA, BRIDGE, PRICE-WATCH, RUNNER, DECISIONS, RELEASING, ROADMAP. Update the matching doc when behaviour changes.
 - Extension changes: bump `extension/manifest.json` version; users must reload the extension.
 - Driver/process tests: poll, never assert write order or fixed sleeps; one output file per writer.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import { emptyFilters, filterLinks, uniq, type Filters } from "./filter";
+import { emptyFilters, filterLinks, uniq, type FieldKey, type Filters } from "./filter";
 import type { BulkItem, BulkOps, BulkPreview, LinkView } from "./types";
 
 import { btn, btnPrimary, ctl, Field, Panel, Stats } from "./ui";
@@ -19,7 +19,7 @@ export default function BulkEdit() {
   const scope = useMemo(() => filterLinks(links, f), [links, f]);
   const ids = scope.map((l) => l.id);
   const set = (p: Partial<BulkOps>) => { setO({ ...o, ...p }); setPrev(null); };
-  const sel = (k: keyof Filters, label: string, opts: [string, string][]) => (
+  const sel = (k: FieldKey, label: string, opts: [string, string][]) => (
     <Field label={label}>
       <select className={ctl} value={f[k]} aria-label={label} onChange={(e) => { setF({ ...f, [k]: e.target.value }); setPrev(null); }}>
         {opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}

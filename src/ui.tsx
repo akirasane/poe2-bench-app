@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Shared class names (defined in App.css @layer components). */
 export const ctl = "ctl";
@@ -63,4 +63,17 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Status({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "accent" | "danger" }) {
   const c = tone === "danger" ? "text-danger" : tone === "accent" ? "text-accent" : "text-bone/80";
   return <p role="status" className={`font-mono text-xs min-h-4 ${c}`}>{children}</p>;
+}
+
+/** Two-click guard for destructive buttons: first click arms for 3 s, second confirms. */
+export function useArm(): [boolean, () => boolean] {
+  const [armed, setArmed] = useState(false);
+  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
+  return [armed, () => {
+    if (armed) { clearTimeout(t.current); setArmed(false); return true; }
+    setArmed(true);
+    t.current = setTimeout(() => setArmed(false), 3000);
+    return false;
+  }];
 }

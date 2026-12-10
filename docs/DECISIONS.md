@@ -16,3 +16,5 @@
 | Library data never in the repo | personal search list; `samples/` is git-ignored |
 | Fonts bundled with `@fontsource` | the app works offline |
 | Do not bypass the trade site's bot protection | the site sits behind Cloudflare; the app only reads pages the user's own browser loaded |
+| Group is a path string (`CoC / Helmet`), not master data | groups are how the user sorts links and change often; no migration, old exports import. Master = league, category, tag, stat alias only (MASTER-DATA.md) |
+

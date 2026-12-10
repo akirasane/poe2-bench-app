@@ -1,8 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { api } from "./api";
 import Builder from "./Builder";
 import BulkEdit from "./BulkEdit";
 import Library from "./Library";
+import Master from "./Master";
 import Runner from "./Runner";
 import Tracker from "./Tracker";
 import UpdateCheck from "./UpdateCheck";
@@ -13,6 +15,7 @@ const TABS = [
   ["tracker", "Tracker", "ติดตามการเช็ก ราคา และสถิติ", "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2"],
   ["bulk", "Bulk edit", "แก้ลิงก์จำนวนมาก พร้อมดูตัวอย่าง", "M5 19l4-1 10-10-3-3L6 15z"],
   ["builder", "Builder", "สร้างลิงก์ค้นหา trade ใหม่", "M4 20l8-8M14 4l6 6-3 3-6-6z"],
+  ["master", "Master", "League, Category, Tag และชื่อสั้นของ stat ที่ใช้ร่วมกันทุกหน้า", "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -35,6 +38,12 @@ export default function App() {
     try { listen("price", () => setRev((n) => n + 1)).then((u) => { if (dead) u(); else un = u; }).catch(() => {}); } catch { /* no backend */ }
     return () => { dead = true; un?.(); };
   }, []);
+  // Re-check the trade stat list once per start (only if it is older than the configured days; Master has the manual button).
+  useEffect(() => {
+    try { api.statsAuto().then((r) => { if (r.refreshed) setRev((n) => n + 1); }).catch(() => {}); } catch { /* no backend */ }
+  }, []);
+  // Master edits change Library labels/options: reload it whenever the tab is shown.
+  useEffect(() => { if (tab === "library") setRev((n) => n + 1); }, [tab]);
   const cur = TABS.find((t) => t[0] === tab)!;
 
   return (
@@ -55,7 +64,7 @@ export default function App() {
             );
           })}
         </nav>
-        <p className="mt-auto px-5 py-3 text-[11px] text-mute font-mono">Alt+1–5 สลับแท็บ</p>
+        <p className="mt-auto px-5 py-3 text-[11px] text-mute font-mono">Alt+1–6 สลับแท็บ</p>
         <UpdateCheck />
       </aside>
 
@@ -71,6 +80,7 @@ export default function App() {
           {tab === "tracker" && <Tracker />}
           {tab === "bulk" && <BulkEdit />}
           {tab === "builder" && <Builder />}
+          {tab === "master" && <Master />}
         </div>
       </main>
     </div>
