@@ -14,3 +14,8 @@ Tauri v2 + React + TypeScript + Vite + Tailwind v4. See README.md for commands a
 - Bulk scale floors integer mins; undo is single-level.
 - Versions in `package.json`, `Cargo.toml`, `tauri.conf.json` must match; push to `main` with a new version triggers the release workflow.
 - Updater key: private key never in repo (secret `TAURI_SIGNING_PRIVATE_KEY`); public key in `tauri.conf.json`.
+
+## Docs
+Reference in `docs/` (index: `docs/README.md`): ARCHITECTURE, URL-FORMATS, BRIDGE, PRICE-WATCH, RUNNER, DECISIONS, RELEASING, ROADMAP. Update the matching doc when behaviour changes.
+- Extension changes: bump `extension/manifest.json` version; users must reload the extension.
+- Driver/process tests: poll, never assert write order or fixed sleeps; one output file per writer.

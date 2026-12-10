@@ -29,3 +29,6 @@ Optional golden tests read a private list of URLs from `samples/links.txt` (or `
 
 One-time setup: repo secret `TAURI_SIGNING_PRIVATE_KEY` = contents of the updater private key
 (public key is in `tauri.conf.json`). Losing the key means existing installs can no longer be updated.
+
+## Docs
+See [docs/](docs/README.md): architecture, URL formats, browser bridge, price watch, runner behaviour, decisions, releasing, roadmap.
