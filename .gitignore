@@ -28,3 +28,6 @@ samples/
 *.key
 .env
 .playwright-mcp/
+
+# private link samples
+docs/URL ref and using right now/
