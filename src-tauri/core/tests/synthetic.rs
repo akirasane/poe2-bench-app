@@ -85,3 +85,29 @@ fn rename_group_moves_children_and_merges() {
     assert_eq!(lib.rename_group("Crit", "Any"), 2, "merge into existing group");
     assert_eq!(lib.rename_group("Missing", "X"), 0);
 }
+
+#[test]
+fn prices_compare_across_currencies_with_rates_and_keep_saved_currency() {
+    use poe2_core::price::{Delta, Price};
+    use poe2_core::rates::{Rate, Rates};
+    let url = q_url("Standard", 8);
+    let mut lib = Library::default();
+    lib.add_links(&[Imported { url: url.clone(), group: "G".into(), link: None }]);
+    lib.links[0].price = "8 Exalted Orb".into();
+    let r = |id: &str, name: &str, pv: f64, volume: f64| Rate { id: id.into(), name: name.into(), pv, volume, ..Rate::default() };
+    let rates = Rates { items: vec![r("divine", "Divine Orb", 1.0, 100.0), r("exalted", "Exalted Orb", 0.0025, 0.5)], ..Rates::default() };
+    let now = [Price { amount: 0.016, currency: "Divine Orb".into() }, Price { amount: 6.0, currency: "Exalted Orb".into() }];
+
+    let rep = lib.apply_prices_with(&url, &now, Some(&rates)).unwrap();
+    assert!(rep.converted);
+    assert_eq!(rep.delta, Some(Delta::Down { diff: 1.6, pct: 20.0 }));
+    assert_eq!(rep.divine, vec![Some(0.016), Some(0.015)]);
+    assert_eq!(rep.low, vec![false, true], "Exalted trades under 1 Divine here");
+    assert_eq!(lib.links[0].price, "0.02 Divine Orb · 6 Exalted Orb", "saved text keeps the page's own currencies");
+
+    // without rates the old behaviour stays
+    lib.links[0].price = "8 Exalted Orb".into();
+    let rep = lib.apply_prices(&url, &now).unwrap();
+    assert_eq!(rep.delta, Some(Delta::CurrencyDiffers));
+    assert!(!rep.converted);
+}

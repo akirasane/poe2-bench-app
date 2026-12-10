@@ -31,7 +31,7 @@ import { api } from "./api";
 const day = 86_400_000;
 beforeEach(() => {
   vi.clearAllMocks();
-  master = { leagues: [], default_league: "", categories: [], tags: [], aliases: [{ id: "gone_alias", short: "x" }], stats: { auto: true, days: 7 } };
+  master = { leagues: [], default_league: "", categories: [], tags: [], aliases: [{ id: "gone_alias", short: "x" }], stats: { auto: true, days: 7 }, rates: { auto: true, hours: 24, league: "", unit: "divine", warn_stale: true, stale_hours: 24 } };
   status = {
     fetched_at: Date.now() - 3 * day, count: 2, auto: true, days: 7, due: false,
     diff: { at: Date.now(), added: 4, removed: ["removed_id"], changed: [{ id: "s2", old: "#% increased Cast Speed", new: "#% faster Cast Speed" }] },

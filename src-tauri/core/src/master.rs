@@ -52,6 +52,26 @@ impl Default for StatsCfg {
     }
 }
 
+/// Currency rates (poe.ninja). `league` empty = use `default_league`; `unit` is the poe.ninja id shown as the base (divine/exalted/chaos).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RatesCfg {
+    pub auto: bool,
+    /// Re-fetch when older than this many hours (clamped 1..=168).
+    pub hours: u32,
+    pub league: String,
+    pub unit: String,
+    /// Warn in the runner card when rates are older than `stale_hours`.
+    pub warn_stale: bool,
+    pub stale_hours: u32,
+}
+
+impl Default for RatesCfg {
+    fn default() -> Self {
+        RatesCfg { auto: true, hours: 24, league: String::new(), unit: "divine".into(), warn_stale: true, stale_hours: 24 }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Master {
@@ -61,6 +81,7 @@ pub struct Master {
     pub tags: Vec<Tag>,
     pub aliases: Vec<Alias>,
     pub stats: StatsCfg,
+    pub rates: RatesCfg,
 }
 
 const PERMANENT: [&str; 4] = ["standard", "hardcore", "ssf standard", "hardcore ssf"];
@@ -83,6 +104,12 @@ impl Master {
         dedupe(&mut self.tags, |x| &mut x.name);
         dedupe(&mut self.aliases, |x| &mut x.id);
         self.stats.days = self.stats.days.clamp(1, 90);
+        self.rates.hours = self.rates.hours.clamp(1, 168);
+        self.rates.stale_hours = self.rates.stale_hours.clamp(1, 720);
+        self.rates.league = self.rates.league.trim().to_string();
+        if self.rates.unit.trim().is_empty() {
+            self.rates.unit = "divine".into();
+        }
         let ok = self.leagues.iter().any(|l| l.name == self.default_league && !l.archived);
         if !ok {
             self.default_league = self.leagues.iter().find(|l| !l.archived && l.kind != "permanent").map(|l| l.name.clone()).unwrap_or_default();

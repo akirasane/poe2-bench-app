@@ -8,7 +8,7 @@
 - Auto-update from an older installed version.
 
 ## Open work
-- Currency master data and exchange-rate comparison from a reference source (next; see PRICE-WATCH.md for what exists).
+- Currency rates are built (CURRENCY.md) but the poe.ninja request and the Currency tab have not been exercised against the live endpoint or compared with the design in the real app.
 - Master tab: rename entries in place (only add, archive, delete, set default today). Alias editing is add/delete.
 - Library redesign was built from the design mock; a side-by-side visual check in the real app is still pending.
 - Stat list: the game may keep a removed stat id under a new id; matching those up automatically is not done (only flagged).
@@ -18,7 +18,7 @@
 - MSI target (needs WiX download); only NSIS now.
 - Optional: sign the Firefox extension so it survives restarts.
 - Short-ID recovery was a spike (unauthenticated trade API returned 404); dropped together with short-ID support.
-- Price watch ideas: convert currencies, per-link thresholds, history chart.
+- Price watch ideas: per-link thresholds, history chart.
 
 ## Housekeeping
 - Add a LICENSE (the repo is public; none chosen yet).

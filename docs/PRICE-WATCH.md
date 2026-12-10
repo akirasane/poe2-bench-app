@@ -14,7 +14,7 @@ First 3 listing prices, overwritten every round: `6 Exalted Orb · 7 Exalted Orb
 
 ## Assumptions
 - The search is sorted by price ascending. If not, "cheapest" is not true.
-- Amounts in different currencies are not converted; other currencies are ignored in the average.
+- Without rates, amounts in different currencies are not converted and other currencies are ignored in the average. With rates (CURRENCY.md) prices are compared and averaged in Divine; unknown currencies make the round fall back to this single-currency rule.
 - The page is read from the DOM: `.resultset > .row`, id from `data-id`, price from `.price` ("Exact Price: 1×Exalted Orb"). If the site changes this markup, reading stops silently. Check `extension/content.js` first.
 
 ## Settings

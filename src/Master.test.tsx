@@ -27,7 +27,7 @@ beforeEach(() => {
     leagues: [{ name: "Forbidden Rites", kind: "season", archived: false }, { name: "Standard", kind: "permanent", archived: false }, { name: "Old", kind: "season", archived: true }],
     default_league: "Forbidden Rites",
     categories: [{ id: "armour.helmet", label: "Helmet", archived: false }],
-    tags: [{ name: "crit", color: "#ff5b1f", archived: false }, { name: "spare", color: "", archived: false }], aliases: [], stats: { auto: true, days: 7 },
+    tags: [{ name: "crit", color: "#ff5b1f", archived: false }, { name: "spare", color: "", archived: false }], aliases: [], stats: { auto: true, days: 7 }, rates: { auto: true, hours: 24, league: "", unit: "divine", warn_stale: true, stale_hours: 24 },
   };
 });
 const row = (t: string) => screen.getAllByTestId("mrow").find((r) => within(r).queryByText(t, { selector: "b" }))!;

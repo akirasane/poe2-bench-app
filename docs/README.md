@@ -6,6 +6,7 @@
 | [URL-FORMATS.md](URL-FORMATS.md) | Trade URL formats, dedupe key, what is not supported |
 | [URL-SAMPLES.md](URL-SAMPLES.md) | Real links in use: file layouts, query features seen, edge cases (raw-space league, long URLs) |
 | [MASTER-DATA.md](MASTER-DATA.md) | Master data: what is master, rules, seeding, new-season flow |
+| [CURRENCY.md](CURRENCY.md) | Currency rates from poe.ninja: source, cache, refresh, how they feed price comparison and watch |
 | [BRIDGE.md](BRIDGE.md) | Browser extension ↔ app protocol, security model, install |
 | [PRICE-WATCH.md](PRICE-WATCH.md) | Price saving, baseline, alerts, auto-close rules |
 | [RUNNER.md](RUNNER.md) | Opener behaviour that must be preserved (batches, breaks, schedule, scripts) |

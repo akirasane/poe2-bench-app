@@ -1,6 +1,7 @@
 mod bridge;
 mod builder_cmds;
 mod extension;
+mod rates_cmds;
 mod run;
 mod script;
 use poe2_core::{
@@ -31,6 +32,10 @@ struct LinkView {
     league: String,
     /// Decoded stats and item filters (None for non-trade links).
     bd: Option<poe2_core::facets::Breakdown>,
+    /// Divine value of the first saved price (None without rates or for an unknown currency).
+    price_div: Option<f64>,
+    /// That price's currency trades too little for a trustworthy rate.
+    price_low: bool,
 }
 
 #[derive(Serialize)]
@@ -46,14 +51,17 @@ struct ImportResult {
     total: usize,
 }
 
-fn view(lib: &Library) -> LibraryView {
+fn view(lib: &Library, rates: &poe2_core::rates::Rates) -> LibraryView {
     LibraryView {
         links: lib
             .links
             .iter()
             .map(|l| {
                 let p = parse_url(&l.url);
-                LinkView { link: l.clone(), kind: p.kind, league: p.league, bd: poe2_core::facets::breakdown(&l.url) }
+                let first = poe2_core::price::parse_first(&l.price);
+                let price_div = first.as_ref().and_then(|f| rates.to_divine(f.amount, &f.currency));
+                let price_low = first.as_ref().is_some_and(|f| rates.is_low(&f.currency));
+                LinkView { link: l.clone(), kind: p.kind, league: p.league, bd: poe2_core::facets::breakdown(&l.url), price_div, price_low }
             })
             .collect(),
         meta: lib.meta.clone(),
@@ -65,9 +73,10 @@ fn locked<'a>(s: &'a State<Store>) -> Result<std::sync::MutexGuard<'a, Library>,
 }
 
 #[tauri::command]
-fn library_get(s: State<Store>) -> Result<LibraryView, String> {
+fn library_get(s: State<Store>, r: State<rates_cmds::RatesState>) -> Result<LibraryView, String> {
     let lib = locked(&s)?;
-    Ok(view(&lib))
+    let rates = r.r.lock().map_err(|e| e.to_string())?;
+    Ok(view(&lib, &rates))
 }
 
 #[tauri::command]
@@ -339,6 +348,18 @@ fn watch_cfg_set(w: State<WatchState>, cfg: poe2_core::watch::Cfg) -> Result<(),
     s.save(&w.path).map_err(|e| e.to_string())
 }
 
+/// Split a same-currency price change into the listing's own move and its currency's rate move.
+fn split_of(r: &poe2_core::library::PriceReport, out: &poe2_core::watch::Outcome, rates: Option<&poe2_core::rates::Rates>) -> Option<poe2_core::rates::Split> {
+    use poe2_core::price::Delta;
+    let own = match r.delta.as_ref()? {
+        Delta::Up { pct, .. } if !r.converted => *pct,
+        Delta::Down { pct, .. } if !r.converted => -*pct,
+        _ => return None,
+    };
+    let now = rates?.pv(&r.prices.first()?.currency)?;
+    poe2_core::rates::split(own, out.prev_rate?, now)
+}
+
 #[tauri::command]
 fn bridge_info(b: State<std::sync::Arc<bridge::Bridge>>) -> bridge::Info { b.info() }
 
@@ -362,6 +383,8 @@ pub fn run() {
             app.manage(MasterState { m: Mutex::new(poe2_core::master::Master::load(&master_path)?), path: master_path });
             app.manage(run::RunState::default());
             let br = bridge::Bridge::new(bridge::load_token(&dir.join("bridge_token")));
+            let rates_path = dir.join("rates.json");
+            app.manage(rates_cmds::RatesState { r: Mutex::new(poe2_core::rates::Rates::load(&rates_path)), path: rates_path });
             let watch_path = dir.join("watch.json");
             app.manage(WatchState { store: Mutex::new(poe2_core::watch::Store::load(&watch_path)), path: watch_path });
             let br_close = br.clone();
@@ -389,17 +412,20 @@ pub fn run() {
                 let Some(url) = v["url"].as_str() else { return };
                 let store = handle.state::<Store>();
                 let Ok(mut lib) = store.lib.lock() else { return };
-                if let Some(mut report) = lib.apply_prices(url, &prices) {
+                let rates = handle.state::<rates_cmds::RatesState>().r.lock().map(|r| r.clone()).unwrap_or_default();
+                let rates_opt = (!rates.is_empty()).then_some(&rates);
+                if let Some(mut report) = lib.apply_prices_with(url, &prices, rates_opt) {
                     if !items.is_empty() {
                         let w = handle.state::<WatchState>();
                         if let Ok(mut s) = w.store.lock() {
                             let cfg = s.cfg.clone();
                             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-                            let out = poe2_core::watch::evaluate(s.states.entry(parse_url(url).key).or_default(), &items, now, &cfg);
+                            let out = poe2_core::watch::evaluate_with(s.states.entry(parse_url(url).key).or_default(), &items, now, &cfg, rates_opt);
                             let _ = s.save(&w.path);
                             if out.close {
                                 br_close.close_url(url);
                             }
+                            report.split = split_of(&report, &out, rates_opt);
                             report.watch = Some(out);
                         }
                     }
@@ -451,6 +477,10 @@ pub fn run() {
             builder_cmds::stats_status,
             builder_cmds::stats_refresh,
             builder_cmds::stats_auto,
+            rates_cmds::rates_get,
+            rates_cmds::rates_cfg_set,
+            rates_cmds::rates_refresh,
+            rates_cmds::rates_auto,
             builder_cmds::stats_ack,
             builder_cmds::builder_default,
             builder_cmds::builder_from_url,

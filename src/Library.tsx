@@ -4,6 +4,7 @@ import { emptyFilters, filterLinks, groupLinks, statCounts, uniq, UNGROUPED, typ
 import GroupModal from "./GroupModal";
 import StatPanel from "./StatPanel";
 import { ROLE_LABEL, StatChip } from "./StatChip";
+import { fmt, inUnit, unitOf, useRates } from "./rates";
 import { useStatNames } from "./statNames";
 import type { Bulk, Kind, LinkView, Master, Role } from "./types";
 import { btn, btnDanger, btnPrimary, btnSm, ctl, Empty, Field, Panel, Stats, useArm } from "./ui";
@@ -12,7 +13,7 @@ const PER_GROUP = 50;
 const CHIPS = 4;
 const KIND_LABEL: Record<Kind, string> = { gz: "compressed", q: "?q=", other: "non-trade" };
 const BY: [GroupBy, string][] = [["group", "Group"], ["variant", "Variant"], ["cat", "Category"], ["league", "League"], ["none", "ไม่จัดกลุ่ม"]];
-const emptyMaster: Master = { leagues: [], default_league: "", categories: [], tags: [], aliases: [], stats: { auto: true, days: 7 } };
+const emptyMaster: Master = { leagues: [], default_league: "", categories: [], tags: [], aliases: [], stats: { auto: true, days: 7 }, rates: { auto: true, hours: 24, league: "", unit: "divine", warn_stale: true, stale_hours: 24 } };
 
 export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
   const [links, setLinks] = useState<LinkView[]>([]);
@@ -43,6 +44,7 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
   useEffect(() => void refresh(), [refreshKey]);
 
   const names = useStatNames(master.aliases, refreshKey);
+  const unit = unitOf(useRates(refreshKey).view);
   const catLabel = useMemo(() => {
     const m = new Map(master.categories.map((c) => [c.id, c.label]));
     return (id: string) => m.get(id) || id.split(".").pop() || id;
@@ -317,7 +319,14 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
                                 </div>
                               )}
                             </div>
-                            {l.price && <span className="font-mono text-xs text-ok whitespace-nowrap">{l.price}</span>}
+                            {l.price && (
+                              <span className="font-mono text-xs text-ok whitespace-nowrap text-right">
+                                {l.price}
+                                {l.price_div != null && unit && !inUnit(l.price, unit.name) && (
+                                  <small className="block text-mute" data-testid="price-conv">≈ {fmt(l.price_div / unit.pv)} {unit.name}{l.price_low ? " · อัตราอาจไม่แม่น" : ""}</small>
+                                )}
+                              </span>
+                            )}
                             <label className="flex items-center gap-2 text-xs text-mute cursor-pointer">
                               <input type="checkbox" checked={l.on} onChange={(e) => void save(l, { on: e.target.checked })} aria-label="เปิดใช้งาน" title="เปิดใช้งาน" />ใช้งาน
                             </label>

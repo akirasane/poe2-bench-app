@@ -6,7 +6,7 @@ import { btnPrimary, btnSm, ctl, Panel } from "./ui";
 
 type Tab = "league" | "cat" | "tag" | "alias";
 const TABS: [Tab, string][] = [["league", "League"], ["cat", "Category"], ["tag", "Tag"], ["alias", "Stat alias"]];
-const empty: M = { leagues: [], default_league: "", categories: [], tags: [], aliases: [], stats: { auto: true, days: 7 } };
+const empty: M = { leagues: [], default_league: "", categories: [], tags: [], aliases: [], stats: { auto: true, days: 7 }, rates: { auto: true, hours: 24, league: "", unit: "divine", warn_stale: true, stale_hours: 24 } };
 const KIND: Record<string, string> = { season: "ซีซัน", permanent: "ถาวร" };
 
 const HELP: Record<Tab, { title: string; body: string; used: string[]; heads: [string, string, string] }> = {

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Master, StatsAuto, StatsStatus, WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
+import type { Master, RatesAuto, RatesCfg, RatesView, StatsAuto, StatsStatus, WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
 
 export const api = {
   get: () => invoke<Library>("library_get"),
@@ -38,6 +38,10 @@ export const api = {
   statsRefresh: () => invoke<StatsStatus>("stats_refresh"),
   statsAuto: () => invoke<StatsAuto>("stats_auto"),
   statsAck: () => invoke<void>("stats_ack"),
+  ratesGet: () => invoke<RatesView>("rates_get"),
+  ratesCfgSet: (cfg: RatesCfg) => invoke<RatesView>("rates_cfg_set", { cfg }),
+  ratesRefresh: () => invoke<RatesView>("rates_refresh"),
+  ratesAuto: () => invoke<RatesAuto>("rates_auto"),
   statsLoad: (refresh: boolean) => invoke<StatEntry[]>("stats_load", { refresh }),
   builderDefault: () => invoke<BuilderState>("builder_default"),
   builderFromUrl: (url: string) => invoke<BuilderState>("builder_from_url", { url }),

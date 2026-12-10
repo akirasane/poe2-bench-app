@@ -60,6 +60,27 @@ pub fn compare(previous: &str, now: &Price) -> Delta {
     if now.amount > prev.amount { Delta::Up { diff, pct } } else { Delta::Down { diff, pct } }
 }
 
+/// Like `compare`, but when the currencies differ and both are known to `rates`, compare through Divine.
+/// The second value is true when a conversion was used. `diff` is then in the previous price's currency.
+pub fn compare_with(previous: &str, now: &Price, rates: &crate::rates::Rates) -> (Delta, bool) {
+    let d = compare(previous, now);
+    if d != Delta::CurrencyDiffers {
+        return (d, false);
+    }
+    let Some(prev) = parse_first(previous) else { return (d, false) };
+    let Some(now_in_prev) = rates.convert(now.amount, &now.currency, &prev.currency) else { return (d, false) };
+    if prev.amount <= 0.0 {
+        return (Delta::CurrencyDiffers, false);
+    }
+    let diff = now_in_prev - prev.amount;
+    if (diff / prev.amount).abs() < 1e-9 {
+        return (Delta::Same, true);
+    }
+    let pct = (diff / prev.amount * 100.0).abs();
+    let (diff, pct) = ((diff.abs() * 100.0).round() / 100.0, (pct * 10.0).round() / 10.0);
+    (if diff >= 0.0 && now_in_prev > prev.amount { Delta::Up { diff, pct } } else { Delta::Down { diff, pct } }, true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,6 +97,18 @@ mod tests {
         assert_eq!(parse_first(""), None);
         assert_eq!(parse_first("cheap"), None);
         assert_eq!(parse_first("12"), None, "number without a currency is not comparable");
+    }
+
+    #[test]
+    fn compare_with_rates_crosses_currencies() {
+        use crate::rates::{Rate, Rates};
+        let r = |id: &str, name: &str, pv: f64| Rate { id: id.into(), name: name.into(), pv, volume: 100.0, ..Rate::default() };
+        let rates = Rates { items: vec![r("divine", "Divine Orb", 1.0), r("exalted", "Exalted Orb", 0.0025)], ..Rates::default() };
+        // 0.016 Divine = 6.4 Exalted vs saved 8 Exalted: 20% cheaper
+        assert_eq!(compare_with("8 Exalted Orb", &p(0.016, "Divine Orb"), &rates), (Delta::Down { diff: 1.6, pct: 20.0 }, true));
+        assert_eq!(compare_with("8 Exalted Orb", &p(0.02, "Divine Orb"), &rates), (Delta::Same, true));
+        assert_eq!(compare_with("8 Exalted Orb", &p(6.0, "Exalted Orb"), &rates).1, false, "same currency needs no conversion");
+        assert_eq!(compare_with("8 Mystery", &p(1.0, "Divine Orb"), &rates), (Delta::CurrencyDiffers, false));
     }
 
     #[test]

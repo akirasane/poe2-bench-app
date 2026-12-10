@@ -26,6 +26,7 @@ Rule: **the UI never parses URLs**. All URL/link logic is in `poe2-core` so ther
 | `bulkedit` | scale mins, drop disabled filters, league, format; single-level undo |
 | `builder` | trade query state ⇄ JSON (weight groups, extras kept), round-trips the sample set |
 | `price` | `Price`, text format/parse of saved price, comparison (`Delta`) |
+| `rates` | poe.ninja rate list: `parse`, currency lookup and conversion through Divine, `split`, `due`; see CURRENCY.md |
 | `watch` | baseline average, per-listing alert dedupe, "anything new" check; see PRICE-WATCH.md |
 
 ## Tauri side (`src-tauri/src`)
@@ -44,6 +45,7 @@ Rule: **the UI never parses URLs**. All URL/link logic is in `poe2-core` so ther
 | `settings.json` | Runner form (opaque JSON from the UI) |
 | `watch.json` | price-watch settings, per-search history, remembered listings, alerted listings |
 | `stats.json` | cached trade stats list for the Builder |
+| `rates.json` | cached poe.ninja currency rates (CURRENCY.md) |
 | `bridge_token` | secret for the extension connection |
 | `extension/` | copy of the extension for "Load unpacked" |
 

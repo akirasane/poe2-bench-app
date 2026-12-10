@@ -42,6 +42,14 @@ pub struct PriceReport {
     pub at: u64,
     /// Result of the price watch for this round (None when the extension sent no listing ids).
     pub watch: Option<crate::watch::Outcome>,
+    /// Divine value of each price in `prices` (None: currency unknown to the rates, or no rates yet).
+    pub divine: Vec<Option<f64>>,
+    /// Same length as `prices`: the currency trades too little for a trustworthy rate.
+    pub low: Vec<bool>,
+    /// `delta` compares prices of different currencies through the rates.
+    pub converted: bool,
+    /// Why the change happened, when the currency's own rate moved since the previous round.
+    pub split: Option<crate::rates::Split>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -125,11 +133,22 @@ impl Library {
     /// Overwrite the price of the link behind `url` with the first 3 listing prices and compare the
     /// first one with what was saved. `None` when no link matches (e.g. the tab was not from the library).
     pub fn apply_prices(&mut self, url: &str, prices: &[Price]) -> Option<PriceReport> {
+        self.apply_prices_with(url, prices, None)
+    }
+
+    /// As `apply_prices`; with rates, a change across currencies is compared through Divine and each price gets its Divine value.
+    pub fn apply_prices_with(&mut self, url: &str, prices: &[Price], rates: Option<&crate::rates::Rates>) -> Option<PriceReport> {
         let key = parse_url(url).key;
         let l = self.links.iter_mut().find(|l| parse_url(&l.url).key == key)?;
         let prices: Vec<Price> = prices.iter().take(3).cloned().collect();
         let previous = l.price.clone();
-        let delta = prices.first().map(|f| price::compare(&previous, f));
+        let (delta, converted) = match (prices.first(), rates) {
+            (Some(f), Some(r)) => { let (d, c) = price::compare_with(&previous, f, r); (Some(d), c) }
+            (Some(f), None) => (Some(price::compare(&previous, f)), false),
+            _ => (None, false),
+        };
+        let divine = prices.iter().map(|p| rates.and_then(|r| r.to_divine(p.amount, &p.currency))).collect();
+        let low = prices.iter().map(|p| rates.is_some_and(|r| r.is_low(&p.currency))).collect();
         let saved = !prices.is_empty();
         if saved {
             l.price = price::format_prices(&prices);
@@ -145,6 +164,10 @@ impl Library {
             delta,
             at: now_ms(),
             watch: None,
+            divine,
+            low,
+            converted,
+            split: None,
         })
     }
 

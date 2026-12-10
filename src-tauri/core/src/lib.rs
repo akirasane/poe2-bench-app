@@ -10,6 +10,7 @@ pub mod model;
 pub mod opener;
 pub mod plan;
 pub mod price;
+pub mod rates;
 pub mod runner;
 pub mod statsync;
 pub mod util;

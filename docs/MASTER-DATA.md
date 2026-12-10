@@ -26,4 +26,4 @@ Master > League > "ขึ้นซีซันใหม่": pick from and to. I
 The cached trade stat list (`stats.json`, from `https://www.pathofexile.com/api/trade2/data/stats`) is not master data but is managed on the Stat alias tab: fetch time and count, a manual refresh button, the auto-check switch and day limit (`master.json` > `stats`), and the unacknowledged changes (added / removed / reworded) with an acknowledge button. Rules: auto-check at app start only, never more than one attempt per 10 minutes, default every 7 days, failures keep the old cache. Aliases whose stat id is no longer in the list show "ไม่พบใน stat list" and are not deleted. Details in ARCHITECTURE.md.
 
 ## Not in master yet
-Currency and exchange rates (planned, from a reference source), browser profiles.
+Browser profiles. Currency rates are not master data: they are a fetched cache with their own tab (CURRENCY.md); only their settings live in `master.json` (`rates`).
