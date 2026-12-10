@@ -131,3 +131,25 @@ fn export_text_lists_every_url_grouped_and_imports_back() {
     assert_eq!(back.links.iter().find(|l| l.url == c).unwrap().group, "CoC / Helmet");
     assert_eq!(Library::default().export_text(), "");
 }
+
+#[test]
+fn plan_runs_only_selected_groups_and_their_children() {
+    use poe2_core::plan::{Order, PlanOpts, UNGROUPED, build_plan, in_group};
+    use poe2_core::util::SplitMix;
+    assert!(in_group("Helmet / Minion / ES", "Helmet") && in_group("Helmet / Minion", "Helmet / Minion"));
+    assert!(!in_group("Helmets / X", "Helmet") && !in_group("Helmet", "Helmet / Minion"), "boundary is the separator");
+    let mut lib = Library::default();
+    let groups = ["Helmet / Minion / ES", "Helmet / Any / ES", "Boots / Any / ES", ""];
+    let items: Vec<Imported> = groups.iter().enumerate().map(|(i, g)| Imported { url: q_url("Standard", 100 + i as u32), group: (*g).into(), link: None }).collect();
+    lib.add_links(&items);
+    lib.links[1].on = false;
+    let run = |sel: &[&str]| {
+        let o = PlanOpts { order: Order::Library, max: 0, skip_hours: 0.0, now_ms: 0, groups: sel.iter().map(|s| s.to_string()).collect() };
+        build_plan(&lib.links, &o, &mut SplitMix(1)).len()
+    };
+    assert_eq!(run(&[]), 3, "no selection = every enabled link");
+    assert_eq!(run(&["Helmet"]), 1, "disabled links never run");
+    assert_eq!(run(&["Helmet / Minion", "Boots"]), 2);
+    assert_eq!(run(&[UNGROUPED]), 1);
+    assert_eq!(run(&["Gone / Group"]), 0, "a selection that matches nothing runs nothing");
+}

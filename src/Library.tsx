@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import { emptyFilters, filterLinks, groupLinks, statCounts, uniq, UNGROUPED, type Filters, type GroupBy } from "./filter";
+import { buildTree, emptyFilters, filterLinks, flattenTree, statCounts, uniq, UNGROUPED, type Filters, type GroupBy, type GroupNode } from "./filter";
 import GroupModal from "./GroupModal";
 import StatPanel from "./StatPanel";
 import { ROLE_LABEL, StatChip } from "./StatChip";
 import { fmt, inUnit, unitOf, useRates } from "./rates";
 import { useStatNames } from "./statNames";
 import type { Bulk, Kind, LinkView, Master, Role } from "./types";
+import type { ReactNode } from "react";
 import { btn, btnDanger, btnPrimary, btnSm, ctl, Empty, Field, Panel, Stats, useArm } from "./ui";
 
 const PER_GROUP = 50;
+const OPEN_KEY = "poe2bench.libOpen";
 const CHIPS = 4;
 const KIND_LABEL: Record<Kind, string> = { gz: "compressed", q: "?q=", other: "non-trade" };
 const BY: [GroupBy, string][] = [["group", "Group"], ["variant", "Variant"], ["cat", "Category"], ["league", "League"], ["none", "ไม่จัดกลุ่ม"]];
@@ -21,7 +23,9 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
   const [dup, setDup] = useState(0);
   const [f, setF] = useState<Filters>(emptyFilters);
   const [shownN, setShownN] = useState<Record<string, number>>({});
-  const [closed, setClosed] = useState<Set<string>>(new Set());
+  // Folders start collapsed. While a filter is active every folder with a match opens by itself and `shut` holds the ones the user closed.
+  const [openSet, setOpenSet] = useState<Set<string>>(() => { try { return new Set<string>(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]")); } catch { return new Set<string>(); } });
+  const [shut, setShut] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -60,7 +64,18 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
   const staleCount = all.filter((l) => l.stale).length;
   const rows = useMemo(() => filterLinks(all, f), [all, f]);
   const counts = useMemo(() => statCounts(all, f), [all, f]);
-  const sections = useMemo(() => groupLinks(rows, f.by, catLabel), [rows, f.by, catLabel]);
+  const tree = useMemo(() => buildTree(rows, f.by, catLabel), [rows, f.by, catLabel]);
+  const nodes = useMemo(() => flattenTree(tree), [tree]);
+  const filtering = f.q !== "" || f.inc.length > 0 || f.exc.length > 0 || f.league !== "" || f.kind !== "" || f.cat !== "" || f.group !== "" || f.state !== "";
+  const isOpen = (path: string) => (filtering ? !shut.has(path) : openSet.has(path));
+  const setOpenTo = (next: Set<string>) => { setOpenSet(next); setShut(new Set()); try { localStorage.setItem(OPEN_KEY, JSON.stringify([...next])); } catch { /* storage off */ } };
+  const toggleNode = (path: string) => {
+    if (filtering) { setShut((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; }); return; }
+    const n = new Set(openSet); if (n.has(path)) n.delete(path); else n.add(path); setOpenTo(n);
+  };
+  /** Show folders down to level `lv` (1 = only the top folders). `null` opens everything. */
+  const showLevel = (lv: number | null) => { setShut(new Set()); setOpenTo(new Set(nodes.filter((n) => lv === null || (n.kids.length > 0 && n.depth < lv - 1)).map((n) => n.path))); };
+  const depthMax = nodes.reduce((m, n) => Math.max(m, n.depth), 0) + 1;
   const setFilter = (p: Partial<Filters>) => { setF((x) => ({ ...x, ...p })); setShownN({}); };
 
   const leagueOpts = useMemo(() => {
@@ -178,6 +193,82 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
     ...(f.cat ? [{ key: "c", label: `Category: ${catLabel(f.cat)}`, cls: "border-bone/50", off: () => setFilter({ cat: "" }) }] : []),
   ];
 
+  const renderRow = (l: LinkView) => {
+    const stats = l.bd?.stats ?? [];
+    const ordered = [...stats].sort((a, b) => Number(f.inc.includes(b.id)) - Number(f.inc.includes(a.id)));
+    const isOpenRow = open === l.id;
+    return (
+      <li key={l.id} className={`${sel.has(l.id) ? "bg-accent/5" : ""} ${l.on ? "" : "opacity-55"}`} data-testid="row">
+        <div className="flex items-center gap-4 px-3.5 py-2.5">
+          <input type="checkbox" checked={sel.has(l.id)} onChange={() => toggle(l.id)} aria-label="เลือก" />
+          <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <b className="font-semibold">{l.title || l.group || l.url}</b>
+              {l.stale && <span title={staleWhy(l)} className="font-mono text-[10px] border border-accent text-accent px-1.5">stat เปลี่ยน</span>}
+              <small className="font-mono text-[11px] text-mute">
+                {[l.cat ? catLabel(l.cat) : "", KIND_LABEL[l.kind], l.league || "-", `P${l.prio}`, `×${l.opens}`, stats.length ? `${stats.length} stats` : ""].filter(Boolean).join(" · ")}
+                {l.tags.length > 0 && ` · ${l.tags.map((t) => "#" + t).join(" ")}`}
+              </small>
+            </div>
+            {stats.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {ordered.slice(0, CHIPS).map((s) => <StatChip key={s.id} s={s} name={names.short(s.id)} title={`${names.full(s.id)} · ${ROLE_LABEL[s.role]}`} hit={f.inc.includes(s.id)} onPick={toggleStat} />)}
+                {stats.length > CHIPS && <button className="px-2 py-0.5 text-xs border border-dashed border-bone/25 text-soft cursor-pointer hover:border-accent" onClick={() => setOpen(isOpenRow ? null : l.id)}>+{stats.length - CHIPS}</button>}
+              </div>
+            )}
+          </div>
+          {l.price && (
+            <span className="font-mono text-xs text-ok whitespace-nowrap text-right">
+              {l.price}
+              {l.price_div != null && unit && !inUnit(l.price, unit.name) && (
+                <small className="block text-mute" data-testid="price-conv">≈ {fmt(l.price_div / unit.pv)} {unit.name}{l.price_low ? " · อัตราอาจไม่แม่น" : ""}</small>
+              )}
+            </span>
+          )}
+          <label className="flex items-center gap-2 text-xs text-mute cursor-pointer">
+            <input type="checkbox" checked={l.on} onChange={(e) => void save(l, { on: e.target.checked })} aria-label="เปิดใช้งาน" title="เปิดใช้งาน" />ใช้งาน
+          </label>
+          {stats.length > 0 && <button className={btnSm} aria-expanded={isOpenRow} onClick={() => setOpen(isOpenRow ? null : l.id)}>{isOpenRow ? "ซ่อน" : "แยก stat"}</button>}
+          <button className={btnSm} onClick={() => setEdit(edit === l.id ? null : l.id)}>แก้ไข</button>
+        </div>
+        {isOpenRow && <Breakdown l={l} f={f} name={names.short} full={names.full} onPick={toggleStat} />}
+        {edit === l.id && <EditRow l={l} onSave={(p) => save(l, p)} />}
+      </li>
+    );
+  };
+
+  const renderNode = (n: GroupNode): ReactNode => {
+    const open = isOpen(n.path);
+    const limit = shownN[n.path] ?? PER_GROUP;
+    const canManage = f.by === "group" && n.path !== UNGROUPED && n.links.length > 0;
+    return (
+      <section key={n.path} className={n.depth === 0 ? "panel" : "border-t border-bone/10"} aria-label={n.path}>
+        <div className={`flex items-stretch ${n.depth === 0 ? "bg-raise" : "bg-ink/40"} ${open ? "border-b border-bone/10" : ""}`}>
+          <button aria-expanded={open} style={{ paddingLeft: 14 + n.depth * 18 }} className="flex-1 min-w-0 flex items-center gap-3 pr-3.5 py-2.5 text-left cursor-pointer" onClick={() => toggleNode(n.path)}>
+            <span aria-hidden="true" className="font-mono text-accent w-3">{open ? "▾" : "▸"}</span>
+            <b className={`flex-1 min-w-0 truncate ${n.depth === 0 ? "font-display tracking-wide uppercase" : "font-semibold"}`}>{n.name}</b>
+            {n.kids.length > 0 && <span className="font-mono text-[11px] text-mute border border-bone/25 px-1.5">{n.kids.length} กลุ่มย่อย</span>}
+            <span className="font-mono text-xs text-soft">{n.total} ลิงก์ · เปิด {n.enabled}</span>
+          </button>
+          {canManage && <button className="px-3.5 text-xs border-l border-bone/15 hover:text-accent cursor-pointer" onClick={() => setModal(n.path)}>จัดการ URL</button>}
+        </div>
+        {open && (
+          <>
+            {n.kids.map((k) => renderNode(k))}
+            {n.links.length > 0 && (
+              <ul className="[&>li]:border-t [&>li]:border-bone/10 first:[&>li]:border-t-0">
+                {n.links.slice(0, limit).map(renderRow)}
+                {n.links.length > limit && (
+                  <li className="px-3.5 py-2"><button className={btnSm} onClick={() => setShownN((s) => ({ ...s, [n.path]: limit + PER_GROUP }))}>แสดงเพิ่ม ({n.links.length - limit} ที่เหลือ)</button></li>
+                )}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+    );
+  };
+
   return (
     <section className="flex flex-col gap-5">
       <Stats items={[["ทั้งหมด", links.length], ["เปิดใช้งาน", enabled], ["ซ้ำที่ตัดออก", dup], ["ไม่ใช่ trade", other]]} />
@@ -290,78 +381,17 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
             </details>
           </Panel>
 
-          {sections.map(([name, list]) => {
-            const isOpen = !closed.has(name);
-            const limit = shownN[name] ?? PER_GROUP;
-            const canManage = f.by === "group" && name !== UNGROUPED;
-            return (
-              <section key={name} className="panel" aria-label={name}>
-                <div className="flex items-stretch bg-raise border-b border-bone/15">
-                  <button aria-expanded={isOpen} className="flex-1 min-w-0 flex items-center gap-3 px-3.5 py-2.5 text-left cursor-pointer"
-                    onClick={() => setClosed((c) => { const n = new Set(c); if (n.has(name)) n.delete(name); else n.add(name); return n; })}>
-                    <span aria-hidden="true" className="font-mono text-accent w-3">{isOpen ? "▾" : "▸"}</span>
-                    <span className="flex-1 min-w-0 truncate">
-                      {name.includes(" / ") && <span className="text-mute">{name.slice(0, name.lastIndexOf(" / ") + 3)}</span>}
-                      <b className="font-semibold">{name.slice(name.lastIndexOf(" / ") + (name.includes(" / ") ? 3 : 0))}</b>
-                    </span>
-                    <span className="font-mono text-xs text-soft">{list.length} ลิงก์ · เปิด {list.filter((l) => l.on).length}</span>
-                  </button>
-                  {canManage && <button className="px-3.5 text-xs border-l border-bone/15 hover:text-accent cursor-pointer" onClick={() => setModal(name)}>จัดการ URL</button>}
-                </div>
-                {isOpen && (
-                  <ul className="[&>li]:border-t [&>li]:border-bone/10 first:[&>li]:border-t-0">
-                    {list.slice(0, limit).map((l) => {
-                      const stats = l.bd?.stats ?? [];
-                      const ordered = [...stats].sort((a, b) => Number(f.inc.includes(b.id)) - Number(f.inc.includes(a.id)));
-                      const isOpenRow = open === l.id;
-                      return (
-                        <li key={l.id} className={`${sel.has(l.id) ? "bg-accent/5" : ""} ${l.on ? "" : "opacity-55"}`} data-testid="row">
-                          <div className="flex items-center gap-4 px-3.5 py-2.5">
-                            <input type="checkbox" checked={sel.has(l.id)} onChange={() => toggle(l.id)} aria-label="เลือก" />
-                            <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-                              <div className="flex flex-wrap items-baseline gap-2">
-                                <b className="font-semibold">{l.title || l.group || l.url}</b>
-                                {l.stale && <span title={staleWhy(l)} className="font-mono text-[10px] border border-accent text-accent px-1.5">stat เปลี่ยน</span>}
-                                <small className="font-mono text-[11px] text-mute">
-                                  {[l.cat ? catLabel(l.cat) : "", KIND_LABEL[l.kind], l.league || "-", `P${l.prio}`, `×${l.opens}`, stats.length ? `${stats.length} stats` : ""].filter(Boolean).join(" · ")}
-                                  {l.tags.length > 0 && ` · ${l.tags.map((t) => "#" + t).join(" ")}`}
-                                </small>
-                              </div>
-                              {stats.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                  {ordered.slice(0, CHIPS).map((s) => <StatChip key={s.id} s={s} name={names.short(s.id)} title={`${names.full(s.id)} · ${ROLE_LABEL[s.role]}`} hit={f.inc.includes(s.id)} onPick={toggleStat} />)}
-                                  {stats.length > CHIPS && <button className="px-2 py-0.5 text-xs border border-dashed border-bone/25 text-soft cursor-pointer hover:border-accent" onClick={() => setOpen(isOpenRow ? null : l.id)}>+{stats.length - CHIPS}</button>}
-                                </div>
-                              )}
-                            </div>
-                            {l.price && (
-                              <span className="font-mono text-xs text-ok whitespace-nowrap text-right">
-                                {l.price}
-                                {l.price_div != null && unit && !inUnit(l.price, unit.name) && (
-                                  <small className="block text-mute" data-testid="price-conv">≈ {fmt(l.price_div / unit.pv)} {unit.name}{l.price_low ? " · อัตราอาจไม่แม่น" : ""}</small>
-                                )}
-                              </span>
-                            )}
-                            <label className="flex items-center gap-2 text-xs text-mute cursor-pointer">
-                              <input type="checkbox" checked={l.on} onChange={(e) => void save(l, { on: e.target.checked })} aria-label="เปิดใช้งาน" title="เปิดใช้งาน" />ใช้งาน
-                            </label>
-                            {stats.length > 0 && <button className={btnSm} aria-expanded={isOpenRow} onClick={() => setOpen(isOpenRow ? null : l.id)}>{isOpenRow ? "ซ่อน" : "แยก stat"}</button>}
-                            <button className={btnSm} onClick={() => setEdit(edit === l.id ? null : l.id)}>แก้ไข</button>
-                          </div>
-                          {isOpenRow && <Breakdown l={l} f={f} name={names.short} full={names.full} onPick={toggleStat} />}
-                          {edit === l.id && <EditRow l={l} onSave={(p) => save(l, p)} />}
-                        </li>
-                      );
-                    })}
-                    {list.length > limit && (
-                      <li className="px-3.5 py-2"><button className={btnSm} onClick={() => setShownN((s) => ({ ...s, [name]: limit + PER_GROUP }))}>แสดงเพิ่ม ({list.length - limit} ที่เหลือ)</button></li>
-                    )}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-          {!sections.length && <ul className="panel"><Empty>ไม่มีลิงก์ นำเข้าไฟล์ก่อน หรือปรับตัวกรอง{f.inc.length > 1 && f.mode === "all" ? " · ลอง “ตัวใดตัวหนึ่ง”" : ""}</Empty></ul>}
+          {tree.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="กางหรือยุบกลุ่ม">
+              <span className="label">แสดงถึงระดับ</span>
+              {Array.from({ length: Math.min(depthMax, 3) }, (_, i) => i + 1).map((lv) => <button key={lv} className={btnSm} onClick={() => showLevel(lv)}>{lv}</button>)}
+              <button className={btnSm} onClick={() => showLevel(null)}>กางทั้งหมด</button>
+              <button className={btnSm} onClick={() => showLevel(1)}>ยุบทั้งหมด</button>
+              <span className="font-mono text-xs text-mute ml-auto">{rows.length} ลิงก์ · {nodes.length} กลุ่ม</span>
+            </div>
+          )}
+          {tree.map((n) => renderNode(n))}
+          {!tree.length && <ul className="panel"><Empty>ไม่มีลิงก์ นำเข้าไฟล์ก่อน หรือปรับตัวกรอง{f.inc.length > 1 && f.mode === "all" ? " · ลอง “ตัวใดตัวหนึ่ง”" : ""}</Empty></ul>}
         </main>
       </div>
 

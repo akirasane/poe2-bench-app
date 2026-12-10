@@ -26,6 +26,7 @@ Rule: **the UI never parses URLs**. All URL/link logic is in `poe2-core` so ther
 | `bulkedit` | scale mins, drop disabled filters, league, format; single-level undo |
 | `builder` | trade query state ⇄ JSON (weight groups, extras kept), round-trips the sample set |
 | `price` | `Price`, text format/parse of saved price, comparison (`Delta`) |
+| `autogroup` | Slot / Build / Feature suggestion from a decoded link and stat names; plan, apply, undo; see GROUPS.md |
 | `rates` | poe.ninja rate list: `parse`, currency lookup and conversion through Divine, `split`, `due`; see CURRENCY.md |
 | `watch` | baseline average, per-listing alert dedupe, "anything new" check; see PRICE-WATCH.md |
 

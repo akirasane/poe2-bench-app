@@ -35,6 +35,7 @@ export type BrowserProfile = {
 export type RunArgs = {
   settings: PlanSettings; target: number; start: number; order: string; max: number;
   skip_hours: number; delay_start: number; browser: BrowserProfile | null; script: string | null;
+  groups: string[];
 };
 export type Preview = { n: number; batches: number; secs: number; manual: number };
 
@@ -109,3 +110,7 @@ export interface Rate { id: string; name: string; category: string; pv: number; 
 export interface Rates { league: string; fetched_at: number; items: Rate[] }
 export interface RatesView { rates: Rates; cfg: RatesCfg; league: string; due: boolean }
 export interface RatesAuto { refreshed: boolean; error: string; view: RatesView }
+
+export interface AutoOpts { levels: number; build: "guess" | "keep_group"; only_ungrouped: boolean }
+export interface AutoProposal { id: string; title: string; old: string; new: string; why: string; skip: string }
+export interface AutoPreview { summary: { total: number; will_move: number; skipped: number; groups: [string, number][]; skips: [string, number][] }; items: AutoProposal[] }

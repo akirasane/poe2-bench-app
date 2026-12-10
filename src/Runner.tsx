@@ -1,6 +1,7 @@
 import BridgePanel from "./BridgePanel";
 import ExtensionInstall from "./ExtensionInstall";
 import LastTab from "./LastTab";
+import RunScope, { type Preset } from "./RunScope";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "./api";
@@ -13,12 +14,13 @@ import { btn, btnDanger, btnPrimary, ctl, Field, Panel } from "./ui";
 type Form = PlanSettings & {
   target: number; start: number; order: string; max: number; skip_hours: number; delay_start: number;
   volume: number; browserId: string; customExe: string; customArgs: string; profile: string;
+  groups: string[]; presets: Preset[];
   schedTime: string; schedRepeat: boolean; strategy: "builtin" | "script"; script: string;
 };
 const defaults: Form = {
   delay: 10, rand: 5, bs: 20, ps: 60, brk: 100, alert: 40, shuffle: 0,
   target: 0, start: 1, order: "library", max: 0, skip_hours: 0, delay_start: 5,
-  volume: 30, browserId: "default", customExe: "", customArgs: "{url}", profile: "", schedTime: "", schedRepeat: false, strategy: "builtin", script: "",
+  groups: [], presets: [], volume: 30, browserId: "default", customExe: "", customArgs: "{url}", profile: "", schedTime: "", schedRepeat: false, strategy: "builtin", script: "",
 };
 
 export function fmtDur(sec: number) {
@@ -78,6 +80,7 @@ export default function Runner() {
     settings: { delay: f.delay, rand: f.rand, bs: f.bs, ps: f.ps, brk: f.brk, alert: f.alert, shuffle: f.shuffle },
     target: f.target, start, order: f.order, max: f.max, skip_hours: f.skip_hours, delay_start: f.delay_start, browser,
     script: f.strategy === "script" ? f.script : null,
+    groups: f.groups,
   });
 
   useEffect(() => {
@@ -138,6 +141,10 @@ export default function Runner() {
         </div>
         {run.title && <div className="truncate text-bone/80">{run.title}</div>}
         <div className="h-1.5 bg-bone/15"><div className={`h-1.5 ${running ? "bg-accent" : "bg-accent/70"} transition-[width]`} style={{ width: `${pct}%` }} /></div>
+      </Panel>
+
+      <Panel title="Scope" hint="เลือกกลุ่มใหญ่หรือกลุ่มย่อย · ไม่เลือก = รันทุกลิงก์ที่เปิดใช้งาน · ใช้กับตั้งเวลาด้วย">
+        <RunScope groups={f.groups} onChange={(groups) => setF({ ...f, groups })} presets={f.presets} onPresets={(presets) => setF({ ...f, presets })} disabled={busy} />
       </Panel>
 
       <LastTab />

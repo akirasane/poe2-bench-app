@@ -32,6 +32,9 @@ pub struct RunArgs {
     pub order: String,
     #[serde(default)]
     pub max: usize,
+    /// Only run links in these groups (a path includes its sub-groups). Empty = every enabled link.
+    #[serde(default)]
+    pub groups: Vec<String>,
     #[serde(default)]
     pub skip_hours: f64,
     /// Seconds to wait before the first tab.
@@ -189,7 +192,7 @@ pub fn start_run<R: Runtime>(app: AppHandle<R>, a: RunArgs) -> Result<(), String
     let store = app.state::<Store>();
     let (plan, ids) = {
         let lib = store.lib.lock().map_err(|e| e.to_string())?;
-        let o = PlanOpts { order: parse_order(&a.order), max: a.max, skip_hours: a.skip_hours, now_ms: now_ms() };
+        let o = PlanOpts { order: parse_order(&a.order), max: a.max, skip_hours: a.skip_hours, now_ms: now_ms(), groups: a.groups.clone() };
         let links = build_plan(&lib.links, &o, &mut SplitMix(seed()));
         let ids: Vec<String> = links.iter().map(|l| l.id.clone()).collect();
         (to_plan("", a.settings.clone(), &links), ids)
@@ -373,7 +376,7 @@ pub struct Preview {
 pub fn preview<R: Runtime>(app: &AppHandle<R>, a: &RunArgs) -> Result<Preview, String> {
     let store = app.state::<Store>();
     let lib = store.lib.lock().map_err(|e| e.to_string())?;
-    let o = PlanOpts { order: parse_order(&a.order), max: a.max, skip_hours: a.skip_hours, now_ms: now_ms() };
+    let o = PlanOpts { order: parse_order(&a.order), max: a.max, skip_hours: a.skip_hours, now_ms: now_ms(), groups: a.groups.clone() };
     let n = build_plan(&lib.links, &o, &mut SplitMix(1)).len();
     let s = plan_stats(n, &a.settings);
     Ok(Preview { n: s.n, batches: s.batches, secs: s.secs, manual: s.manual })
@@ -452,7 +455,7 @@ open(os.path.join(r'{}',uuid.uuid4().hex),'w').write(sys.argv[1]+chr(10))
 
         let args = RunArgs {
             settings: PlanSettings { delay: 1.0, rand: 0.0, bs: 3, ps: 1.0, brk: 4, alert: 0.0, shuffle: 0 },
-            target: 0, start: 1, order: "library".into(), max: 0, skip_hours: 0.0, delay_start: 0,
+            target: 0, start: 1, order: "library".into(), max: 0, groups: vec![], skip_hours: 0.0, delay_start: 0,
             script: None, browser: Some(BrowserProfile { id: "t".into(), name: "t".into(), exe: "python".into(), family: Family::Custom, profile: None,
                 args_template: Some(format!("{} {{url}}", sink.display())) }),
         };
@@ -509,7 +512,7 @@ open(os.path.join(r'{}',uuid.uuid4().hex),'w').write(sys.argv[1]+chr(10))
         let sink = dir.join("sink.py");
         std::fs::write(&sink, "pass\n").unwrap();
         let args = RunArgs {
-            settings: PlanSettings::default(), target: 0, start: 1, order: "library".into(), max: 0, skip_hours: 0.0, delay_start: 0,
+            settings: PlanSettings::default(), target: 0, start: 1, order: "library".into(), max: 0, groups: vec![], skip_hours: 0.0, delay_start: 0,
             script: None, browser: Some(BrowserProfile { id: "t".into(), name: "t".into(), exe: "python".into(), family: Family::Custom, profile: None,
                 args_template: Some(format!("{} {{url}}", sink.display())) }),
         };
@@ -549,7 +552,7 @@ open(os.path.join(r'{}',uuid.uuid4().hex),'w').write(sys.argv[1]+chr(10))
         let e2 = evs.clone();
         app.listen("runner", move |e| e2.lock().unwrap().push(serde_json::from_str(e.payload()).unwrap()));
         let args = RunArgs {
-            settings: PlanSettings::default(), target: 0, start: 1, order: "library".into(), max: 0, skip_hours: 0.0, delay_start: 0, script: None,
+            settings: PlanSettings::default(), target: 0, start: 1, order: "library".into(), max: 0, groups: vec![], skip_hours: 0.0, delay_start: 0, script: None,
             browser: Some(BrowserProfile { id: "t".into(), name: "t".into(), exe: "python".into(), family: Family::Custom, profile: None,
                 args_template: Some(format!("{} {{url}}", sink.display())) }),
         };

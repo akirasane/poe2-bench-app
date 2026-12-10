@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import AutoGroup from "./AutoGroup";
 import { emptyFilters, filterLinks, uniq, type FieldKey, type Filters } from "./filter";
 import type { BulkItem, BulkOps, BulkPreview, LinkView } from "./types";
 
@@ -104,6 +105,8 @@ export default function BulkEdit() {
           ))}
         </ul>
       </Panel>
+
+      <AutoGroup ids={ids} onChanged={() => { setPrev(null); void refresh(); }} />
     </section>
   );
 }

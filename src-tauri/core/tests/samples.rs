@@ -124,7 +124,7 @@ fn plan_build_stats_and_json_contract() {
     use poe2_core::{library::Library, plan::*, util::SplitMix};
     let mut lib = Library::default();
     lib.add_links(&parse_text(&sample()));
-    let o = PlanOpts { order: Order::Random, max: 100, skip_hours: 0.0, now_ms: 1_000_000_000 };
+    let o = PlanOpts { order: Order::Random, max: 100, skip_hours: 0.0, now_ms: 1_000_000_000, groups: vec![] };
     let a = build_plan(&lib.links, &o, &mut SplitMix(7));
     let b = build_plan(&lib.links, &o, &mut SplitMix(7));
     assert_eq!(a.len(), 100);
@@ -155,7 +155,7 @@ fn skip_recent_and_runlog_import_once() {
     assert!(lib.import_runlog(&log, day).is_err(), "same runId twice rejected");
     assert_eq!((lib.links[0].opens, lib.links[0].last), (1, 1_000_000_000));
     assert_eq!(lib.meta.days["2026-12-09"], 1);
-    let o = PlanOpts { order: Order::Library, max: 0, skip_hours: 1.0, now_ms: 1_000_000_000 + 60_000 };
+    let o = PlanOpts { order: Order::Library, max: 0, skip_hours: 1.0, now_ms: 1_000_000_000 + 60_000, groups: vec![] };
     let p = build_plan(&lib.links, &o, &mut SplitMix(1));
     assert_eq!(p.len(), lib.links.len() - 1, "recently opened link skipped");
 }

@@ -1,5 +1,6 @@
 //! Pure logic for PoE2 Bench. Ported from `workbench/wb.js`; no Tauri, no I/O.
 pub mod builder;
+pub mod autogroup;
 pub mod bulkedit;
 pub mod codec;
 pub mod facets;
