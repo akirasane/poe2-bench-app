@@ -69,6 +69,20 @@ pub struct PlanOpts {
     /// Skip links opened within the last N hours (0 = off).
     pub skip_hours: f64,
     pub now_ms: u64,
+    /// Only links in these groups (a path also covers its sub-groups). Empty = all.
+    pub groups: Vec<String>,
+}
+
+/// Is `group` equal to `sel` or inside it (boundary is the ` / ` separator, so `Spell` does not match `Spellblade`)?
+pub fn in_group(group: &str, sel: &str) -> bool {
+    group == sel || group.strip_prefix(sel).is_some_and(|r| r.starts_with(" / "))
+}
+
+/// The empty-group pseudo selection.
+pub const UNGROUPED: &str = "(ไม่มีกลุ่ม)";
+
+fn selected(group: &str, groups: &[String]) -> bool {
+    groups.is_empty() || groups.iter().any(|g| if g == UNGROUPED { group.is_empty() } else { in_group(group, g) })
 }
 
 /// Port of `buildPlan`: enabled, non-"other" links, optional recency skip, ordered, capped.
@@ -76,7 +90,7 @@ pub fn build_plan(links: &[Link], o: &PlanOpts, rng: &mut impl Rng) -> Vec<Link>
     let mut list: Vec<(usize, &Link)> = links
         .iter()
         .enumerate()
-        .filter(|(_, l)| l.on && parse_url(&l.url).kind != Kind::Other)
+        .filter(|(_, l)| l.on && parse_url(&l.url).kind != Kind::Other && selected(&l.group, &o.groups))
         .collect();
     if o.skip_hours > 0.0 {
         let cut = o.now_ms.saturating_sub((o.skip_hours * 3_600_000.0) as u64);

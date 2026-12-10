@@ -10,6 +10,7 @@
 ## Open work
 - Currency rates are built (CURRENCY.md) but the poe.ninja request and the Currency tab have not been exercised against the live endpoint or compared with the design in the real app.
 - Master tab: rename entries in place (only add, archive, delete, set default today). Alias editing is add/delete.
+- Group tree, Runner scope and auto sub-grouping (GROUPS.md) are tested but not yet checked by eye in the real app; the auto rules (build, feature) are heuristics tuned on one real link set.
 - Library redesign was built from the design mock; a side-by-side visual check in the real app is still pending.
 - Stat list: the game may keep a removed stat id under a new id; matching those up automatically is not done (only flagged).
 - Saved Library views (filter + group-by under a name); drag to reorder groups.

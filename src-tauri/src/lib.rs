@@ -1,3 +1,4 @@
+mod autogroup_cmds;
 mod bridge;
 mod builder_cmds;
 mod extension;
@@ -463,6 +464,9 @@ pub fn run() {
             bulk_preview,
             bulk_apply,
             bulk_undo,
+            autogroup_cmds::autogroup_preview,
+            autogroup_cmds::autogroup_apply,
+            autogroup_cmds::autogroup_undo,
             library_mark,
             library_change_league,
             library_convert_gz,

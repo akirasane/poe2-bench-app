@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import Library from "./Library";
+import { renderLibrary } from "./testLibrary";
 import Master from "./Master";
 import type { LinkView, Master as M, StatsStatus } from "./types";
 
@@ -41,7 +41,7 @@ beforeEach(() => {
 describe("Library flags links whose stats changed", () => {
   it("badges missing and reworded stats, filters to them, and acknowledges", async () => {
     const u = userEvent.setup();
-    render(<Library />);
+    await renderLibrary();
     await screen.findAllByTestId("row");
     await waitFor(() => expect(screen.getAllByText("stat เปลี่ยน", { selector: "span" })).toHaveLength(2));
     const badge = (t: string) => within(screen.getByText(t).closest<HTMLElement>("[data-testid=row]")!).queryByText("stat เปลี่ยน", { selector: "span" });
@@ -59,7 +59,7 @@ describe("Library flags links whose stats changed", () => {
   it("flags nothing while the stat list is not loaded", async () => {
     vi.mocked(api.statsLoad).mockResolvedValueOnce([]);
     status = { ...status, diff: null };
-    render(<Library />);
+    await renderLibrary();
     await screen.findAllByTestId("row");
     expect(screen.queryByText("stat เปลี่ยน", { selector: "span" })).toBeNull();
   });

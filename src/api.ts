@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Master, RatesAuto, RatesCfg, RatesView, StatsAuto, StatsStatus, WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
+import type { AutoOpts, AutoPreview, Master, RatesAuto, RatesCfg, RatesView, StatsAuto, StatsStatus, WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
 
 export const api = {
   get: () => invoke<Library>("library_get"),
@@ -21,6 +21,9 @@ export const api = {
   exportJson: () => invoke<string>("library_export_json"),
   bulkPreview: (ids: string[], ops: BulkOps) => invoke<BulkPreview>("bulk_preview", { ids, ops }),
   bulkApply: (ids: string[], ops: BulkOps) => invoke<number>("bulk_apply", { ids, ops }),
+  autogroupPreview: (ids: string[], opts: AutoOpts) => invoke<AutoPreview>("autogroup_preview", { ids, opts }),
+  autogroupApply: (ids: string[], opts: AutoOpts, exclude: string[]) => invoke<number>("autogroup_apply", { ids, opts, exclude }),
+  autogroupUndo: () => invoke<number>("autogroup_undo"),
   bulkUndo: () => invoke<number>("bulk_undo"),
   mark: (id: string) => invoke<boolean>("library_mark", { id }),
   browsers: () => invoke<BrowserProfile[]>("browsers_detect"),

@@ -98,3 +98,42 @@ export function groupLinks(rows: LinkView[], by: GroupBy, catLabel?: (id: string
 
 export const uniq = (links: LinkView[], k: (l: LinkView) => string) =>
   [...new Set(links.map(k).filter(Boolean))].sort();
+
+/** One folder of the group tree. `links` are the links whose group is exactly this path. */
+export interface GroupNode { path: string; name: string; depth: number; links: LinkView[]; kids: GroupNode[]; total: number; enabled: number }
+
+const SEP = " / ";
+
+/** Group tree for the Library. By "group" the path is split on " / "; any other grouping is one flat level. Folders sort by name, ungrouped last. */
+export function buildTree(rows: LinkView[], by: GroupBy, catLabel?: (id: string) => string): GroupNode[] {
+  const roots: GroupNode[] = [];
+  const find = (list: GroupNode[], path: string, name: string, depth: number) => {
+    let n = list.find((x) => x.path === path);
+    if (!n) { n = { path, name, depth, links: [], kids: [], total: 0, enabled: 0 }; list.push(n); }
+    return n;
+  };
+  for (const l of rows) {
+    const g = groupName(l, by === "group" ? "group" : by, catLabel);
+    const parts = by === "group" && g !== UNGROUPED ? g.split(SEP) : [g];
+    let list = roots, path = "", node: GroupNode | null = null;
+    parts.forEach((p, i) => {
+      path = i ? path + SEP + p : p;
+      node = find(list, path, p, i);
+      node.total += 1;
+      if (l.on) node.enabled += 1;
+      list = node.kids;
+    });
+    (node as GroupNode | null)?.links.push(l);
+  }
+  const sort = (a: GroupNode[]) => {
+    a.sort((x, y) => (x.path === UNGROUPED ? 1 : y.path === UNGROUPED ? -1 : x.name.localeCompare(y.name)));
+    a.forEach((n) => sort(n.kids));
+  };
+  sort(roots);
+  return roots;
+}
+
+/** Every node of the tree, parents first. */
+export function flattenTree(nodes: GroupNode[]): GroupNode[] {
+  return nodes.flatMap((n) => [n, ...flattenTree(n.kids)]);
+}

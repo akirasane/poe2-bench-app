@@ -19,3 +19,5 @@
 | Group is a path string (`CoC / Helmet`), not master data | groups are how the user sorts links and change often; no migration, old exports import. Master = league, category, tag, stat alias only (MASTER-DATA.md) |
 | Currency rates are a fetched cache, not master data | they change daily and come from poe.ninja; only the settings are in master. Fetched rarely (default 24 h) with the app name only, because the endpoint serves their website and may block heavy use |
 | Convert only to show and compare; never rewrite saved prices | a rate is a market mid price, not what a listing costs. Watch samples keep the Divine value of their own round so a rate move does not rewrite history; auto-close ignores rates |
+| Groups are slot-first, three levels at most (`Slot / Build / Feature`) | slot comes from the URL category and is always right; build and feature are guesses shown in a preview first. Deeper levels are a job for the stat filter. See GROUPS.md |
+| Runner scope stores group path prefixes, not link ids | a chosen parent keeps covering links added later; renamed or deleted groups show a warning instead of silently running less |

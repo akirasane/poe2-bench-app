@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Library from "./Library";
+import { renderLibrary } from "./testLibrary";
 import type { LinkView, StatRef } from "./types";
 
 const st = (id: string, role: StatRef["role"], p: Partial<StatRef> = {}): StatRef => ({ id, role, weight: null, min: null, max: null, group_min: null, ...p });
@@ -35,16 +36,38 @@ const rowTitles = () => screen.queryAllByTestId("row").map((r) => within(r).getB
 
 describe("Library grouping and stats", () => {
   it("groups by path with counts; ungrouped last", async () => {
-    render(<Library />);
+    await renderLibrary();
     await screen.findAllByTestId("row");
     const heads = screen.getAllByRole("region").map((s) => s.getAttribute("aria-label"));
-    expect(heads).toEqual(["CoC / Helmet", "CoC / Ring", "(ไม่มีกลุ่ม)"]);
+    expect(heads).toEqual(["CoC", "CoC / Helmet", "CoC / Ring", "(ไม่มีกลุ่ม)"]);
     expect(within(screen.getByRole("region", { name: "CoC / Helmet" })).getByText(/2 ลิงก์/)).toBeInTheDocument();
+  });
+
+  it("starts collapsed, opens by level, remembers what was opened and auto-opens while filtering", async () => {
+    const u = userEvent.setup();
+    localStorage.removeItem("poe2bench.libOpen");
+    render(<Library />);
+    await screen.findByRole("region", { name: "CoC" });
+    expect(screen.queryAllByTestId("row")).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "CoC / Helmet" })).toBeNull();
+    await u.click(screen.getByRole("button", { name: "2" }));
+    expect(screen.getByRole("region", { name: "CoC / Helmet" })).toBeInTheDocument();
+    expect(screen.queryAllByTestId("row")).toHaveLength(0);
+    await u.click(within(screen.getByRole("region", { name: "CoC / Helmet" })).getAllByRole("button")[0]);
+    expect(screen.getAllByTestId("row")).toHaveLength(2);
+    cleanup();
+    render(<Library />);
+    await screen.findByRole("region", { name: "CoC / Helmet" });
+    expect(await screen.findAllByTestId("row")).toHaveLength(2);
+    await u.click(screen.getByRole("button", { name: "ยุบทั้งหมด" }));
+    expect(screen.queryAllByTestId("row")).toHaveLength(0);
+    await u.type(screen.getByLabelText("ค้นหา", { exact: true }), "T-");
+    expect((await screen.findAllByTestId("row")).length).toBeGreaterThan(0);
   });
 
   it("shows readable stat names and alias, filters by stat, excludes, and clears", async () => {
     const u = userEvent.setup();
-    render(<Library />);
+    await renderLibrary();
     await screen.findAllByTestId("row");
     const panel = screen.getByRole("group", { name: "กรองตาม stat" });
     await within(panel).findByText("maximum Mana");
@@ -59,7 +82,7 @@ describe("Library grouping and stats", () => {
 
   it("any-mode widens the match; disabled stats count only when asked", async () => {
     const u = userEvent.setup();
-    render(<Library />);
+    await renderLibrary();
     const panel = await screen.findByRole("group", { name: "กรองตาม stat" });
     await within(panel).findByText("Intelligence").catch(() => {});
     await u.click(within(panel).getByText("maximum Mana"));
@@ -74,7 +97,7 @@ describe("Library grouping and stats", () => {
 
   it("expands a row into role blocks and a chip click adds a filter", async () => {
     const u = userEvent.setup();
-    render(<Library />);
+    await renderLibrary();
     await screen.findAllByTestId("row");
     const row = screen.getByText("T-a").closest<HTMLElement>("[data-testid=row]")!;
     await u.click(within(row).getByText("แยก stat"));
@@ -87,7 +110,7 @@ describe("Library grouping and stats", () => {
 describe("Group modal", () => {
   async function open() {
     const u = userEvent.setup();
-    render(<Library />);
+    await renderLibrary();
     await screen.findAllByTestId("row");
     await u.click(within(screen.getByRole("region", { name: "CoC / Helmet" })).getByText("จัดการ URL"));
     return { u, dlg: screen.getByRole("dialog") };
