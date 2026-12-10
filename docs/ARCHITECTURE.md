@@ -16,7 +16,7 @@ Rule: **the UI never parses URLs**. All URL/link logic is in `poe2-core` so ther
 | `model` | `Link {id,url,title,group,cat,tags,prio,on,notes,price,last,opens,added}`, `Kind` (gz / q / other) |
 | `codec` | parse URL, league swap, `%20` normalising, `H4sI…` ↔ `?q=`, `is_short_id`, dedupe key |
 | `import` | text lists (heading lines = groups), Opener HTML (`var L` / `let links`), library JSON |
-| `library` | in-memory library, load/save, `apply_prices`, run-log import, `mark_checked`, `rename_group` (sub-groups follow, merge onto an existing name) |
+| `library` | in-memory library, load/save, `apply_prices`, run-log import, `mark_checked`, `rename_group` (sub-groups follow, merge onto an existing name), `export_text` (every URL grouped as importable text) |
 | `facets` | `breakdown(url)`: stats of a q/gz link with role (`req`/`wt`/`cnt`/`not`/`off`), weights, group min, category, base type, equipment ranges |
 | `statsync` | `diff` of two stat lists, `Diff::merge_previous`, `due` (when an automatic re-check is allowed) |
 | `master` | `Master` (leagues, categories, tags, stat aliases): seed from library, normalize, atomic load/save |

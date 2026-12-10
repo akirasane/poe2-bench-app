@@ -17,6 +17,7 @@ export const api = {
     invoke<{ changed: number; added: number; kept: number }>("library_change_league", { ids, leagues, expand }),
   convertGz: (ids: string[]) => invoke<[number, number]>("library_convert_gz", { ids }),
   deleteSpec: (spec: string) => invoke<number>("library_delete_spec", { spec }),
+  exportText: () => invoke<string>("library_export_text"),
   exportJson: () => invoke<string>("library_export_json"),
   bulkPreview: (ids: string[], ops: BulkOps) => invoke<BulkPreview>("bulk_preview", { ids, ops }),
   bulkApply: (ids: string[], ops: BulkOps) => invoke<number>("bulk_apply", { ids, ops }),

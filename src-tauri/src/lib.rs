@@ -264,6 +264,11 @@ fn library_export_json(s: State<Store>) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn library_export_text(s: State<Store>) -> Result<String, String> {
+    Ok(locked(&s)?.export_text())
+}
+
+#[tauri::command]
 fn browsers_detect() -> Vec<poe2_core::opener::BrowserProfile> {
     run::detect_browsers()
 }
@@ -463,6 +468,7 @@ pub fn run() {
             library_convert_gz,
             library_delete_spec,
             library_export_json,
+            library_export_text,
             browsers_detect,
             run_start,
             script_check,

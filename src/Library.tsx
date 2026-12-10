@@ -92,6 +92,19 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
     catch { setPaste(text); setMsg("คัดลอกไม่ได้ ใส่ไว้ในช่องวางให้แล้ว"); }
   }
 
+  /** Every URL in the library, grouped, as a .txt the importer reads back. */
+  async function saveText() {
+    try {
+      const text = await api.exportText();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      a.download = `poe2-bench-urls-${new Date().toISOString().slice(0, 10)}.txt`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setMsg("บันทึกไฟล์ URL ทั้งหมดแล้ว");
+    } catch (e) { setMsg(`ส่งออกไม่ได้: ${e}`); }
+  }
+
   const ids = () => [...sel];
   async function bulk(b: Bulk) {
     if (!sel.size) return setMsg("ยังไม่ได้เลือกลิงก์");
@@ -175,6 +188,8 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
             นำเข้าไฟล์
             <input type="file" multiple accept=".txt,.json,.html,.htm" hidden onChange={(e) => { void onFiles(e.target.files); e.target.value = ""; }} />
           </label>
+          <button className={btn} onClick={async () => copy(await api.exportText(), "URL ทั้งหมด")}>Copy URL ทั้งหมด</button>
+          <button className={btn} onClick={() => void saveText()}>บันทึก URL ทั้งหมด (.txt)</button>
           <button className={btn} onClick={async () => copy(await api.exportJson(), "JSON ทั้งหมด")}>Copy JSON ทั้งหมด</button>
           <button className={btn} onClick={() => copy(rows.map((l) => l.url).join("\n"), "ลิงก์ตามตัวกรอง")}>Copy ลิงก์ (ตามตัวกรอง)</button>
         </>}>

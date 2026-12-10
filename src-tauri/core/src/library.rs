@@ -300,6 +300,27 @@ impl Library {
         n
     }
 
+    /// Every URL (disabled ones too) as text the importer reads back: links without a group first, then one
+    /// heading line per group followed by its URLs, a blank line between blocks. Groups keep first-seen order.
+    pub fn export_text(&self) -> String {
+        let mut order: Vec<&str> = Vec::new();
+        for l in &self.links {
+            if !order.contains(&l.group.as_str()) {
+                order.push(&l.group);
+            }
+        }
+        order.sort_by_key(|g| !g.is_empty());
+        let blocks: Vec<String> = order.iter().map(|g| {
+            let mut lines: Vec<&str> = Vec::new();
+            if !g.is_empty() {
+                lines.push(g);
+            }
+            lines.extend(self.links.iter().filter(|l| l.group == *g).map(|l| l.url.as_str()));
+            lines.join("\n")
+        }).collect();
+        if blocks.is_empty() { String::new() } else { blocks.join("\n\n") + "\n" }
+    }
+
     /// Old "Copy JSON ทั้งหมด" format: `{v:1, links, meta}`.
     pub fn export_json(&self) -> String {
         serde_json::json!({ "v": 1, "links": self.links, "meta": self.meta }).to_string()

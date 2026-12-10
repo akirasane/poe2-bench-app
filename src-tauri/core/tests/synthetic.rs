@@ -111,3 +111,23 @@ fn prices_compare_across_currencies_with_rates_and_keep_saved_currency() {
     assert_eq!(rep.delta, Some(Delta::CurrencyDiffers));
     assert!(!rep.converted);
 }
+
+#[test]
+fn export_text_lists_every_url_grouped_and_imports_back() {
+    let (a, b, c, d) = (q_url("Standard", 1), q_url("Standard", 2), q_url("Standard", 3), q_url("Standard", 4));
+    let mut lib = Library::default();
+    lib.add_links(&[
+        Imported { url: a.clone(), group: "CoC / Helmet".into(), link: None },
+        Imported { url: b.clone(), group: String::new(), link: None },
+        Imported { url: c.clone(), group: "CoC / Helmet".into(), link: None },
+        Imported { url: d.clone(), group: "Boots".into(), link: None },
+    ]);
+    lib.links[2].on = false;
+    let t = lib.export_text();
+    assert_eq!(t, format!("{b}\n\nCoC / Helmet\n{a}\n{c}\n\nBoots\n{d}\n"), "ungrouped first, disabled links included");
+    let mut back = Library::default();
+    back.add_links(&poe2_core::import::parse_any(&t, "x.txt"));
+    assert_eq!(back.links.len(), 4);
+    assert_eq!(back.links.iter().find(|l| l.url == c).unwrap().group, "CoC / Helmet");
+    assert_eq!(Library::default().export_text(), "");
+}
