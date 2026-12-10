@@ -12,7 +12,8 @@ const KINDS: [BGroup["type"], string][] = [["and", "AND (ครบทุกข�
 
 const toNum = (v: string): number | null => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
 
-export default function Builder() {
+/** `onAdd` (modal use): receives the built URL instead of importing it into the library; returns a status message. */
+export default function Builder({ onAdd, addLabel }: { onAdd?: (url: string) => Promise<string> | string; addLabel?: string } = {}) {
   const [s, setS] = useState<BuilderState | null>(null);
   const [out, setOut] = useState<Built | null>(null);
   const [gz, setGz] = useState(false);
@@ -58,6 +59,7 @@ export default function Builder() {
   }
   async function toLibrary() {
     if (!out) return;
+    if (onAdd) { setMsg(await onAdd(out.url)); return; }
     const r = await api.import("Builder", out.url);
     setMsg(`เพิ่มเข้า Library แล้ว (ใหม่ ${r.added})`);
   }
@@ -162,7 +164,7 @@ export default function Builder() {
         <textarea readOnly aria-label="result url" className={`${ctl} h-24 font-mono text-xs w-full`} value={out?.url ?? ""} />
         <div className="flex gap-2">
           <button className={btn} onClick={() => out && navigator.clipboard.writeText(out.url).then(() => setMsg("คัดลอกแล้ว"))}>คัดลอก</button>
-          <button className={btnPrimary} onClick={toLibrary} disabled={!out}>เพิ่มเข้า Library</button>
+          <button className={btnPrimary} onClick={toLibrary} disabled={!out}>{addLabel ?? "เพิ่มเข้า Library"}</button>
         </div>
         {msg && <p role="status" className="font-mono text-xs text-accent">{msg}</p>}
       </Panel>

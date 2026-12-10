@@ -84,7 +84,7 @@ describe("LastTab", () => {
     await vi.waitFor(() => expect(beepEnd).toHaveBeenCalled());
     await act(async () => emit({ ...base, watch: { ...w, alerts: [], new_items: 0, close: true } }));
     expect(screen.getByTestId("watch-info")).toHaveTextContent("ปิดแท็บนี้อัตโนมัติแล้ว");
-    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByLabelText("ปิดแท็บอัตโนมัติถ้าไม่มีของใหม่"));
     const { api } = await import("./api");
     expect(api.watchCfgSet).toHaveBeenLastCalledWith({ drop_pct: 20, days: 3, auto_close: false });
   });

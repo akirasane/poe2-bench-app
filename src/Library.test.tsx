@@ -23,9 +23,15 @@ vi.mock("./api", () => ({
     changeLeague: vi.fn(async () => ({ changed: 1, added: 0, kept: 0 })),
     convertGz: vi.fn(async () => [0, 0]),
     deleteSpec: vi.fn(async () => 2),
+    addToGroup: vi.fn(async () => ({ added: 1, dup: 0, total: 4 })),
+    renameGroup: vi.fn(async () => 1),
+    masterGet: vi.fn(async () => ({ leagues: [{ name: "Standard", kind: "permanent", archived: false }], default_league: "", categories: [], tags: [], aliases: [] })),
+    statsLoad: vi.fn(async () => [{ id: "s1", text: "+# to maximum Mana", type: "explicit", group: "" }, { id: "s2", text: "#% increased Cast Speed", type: "explicit", group: "" }]),
   },
 }));
 import { api } from "./api";
+
+const rowOf = (id: string) => screen.getByText(`T-${id}`).closest<HTMLElement>("[data-testid=row]")!;
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -48,8 +54,8 @@ describe("Library", () => {
   it("bulk-sets group on selected rows", async () => {
     const u = userEvent.setup();
     render(<Library />);
-    const rows = await screen.findAllByTestId("row");
-    await u.click(within(rows[0]).getAllByLabelText("เลือก")[0]);
+    await screen.findAllByTestId("row");
+    await u.click(within(rowOf("a")).getAllByLabelText("เลือก")[0]);
     await u.type(screen.getByLabelText("กลุ่มใหม่"), "X");
     await u.click(screen.getByText("ตั้งกลุ่ม"));
     expect(api.bulk).toHaveBeenCalledWith(["a"], { op: "group", value: "X" });
@@ -58,8 +64,8 @@ describe("Library", () => {
   it("delete needs two clicks", async () => {
     const u = userEvent.setup();
     render(<Library />);
-    const rows = await screen.findAllByTestId("row");
-    await u.click(within(rows[0]).getByLabelText("เลือก"));
+    await screen.findAllByTestId("row");
+    await u.click(within(rowOf("a")).getByLabelText("เลือก"));
     await u.click(screen.getByText("ลบที่เลือก"));
     expect(api.remove).not.toHaveBeenCalled();
     await u.click(screen.getByText(/กดอีกครั้งเพื่อลบ 1/));
@@ -88,8 +94,8 @@ describe("Library", () => {
   it("edit saves without derived fields", async () => {
     const u = userEvent.setup();
     render(<Library />);
-    const rows = await screen.findAllByTestId("row");
-    await u.click(within(rows[0]).getByText("แก้ไข"));
+    await screen.findAllByTestId("row");
+    await u.click(within(rowOf("a")).getByText("แก้ไข"));
     await u.type(screen.getByLabelText("โน้ต"), "hi");
     await u.click(screen.getByText("บันทึก"));
     const arg = vi.mocked(api.update).mock.calls[0][0] as Record<string, unknown>;
@@ -103,11 +109,11 @@ describe("Library league/convert/range", () => {
     const u = userEvent.setup();
     const m = vi.mocked(api) as unknown as { changeLeague: ReturnType<typeof vi.fn>; deleteSpec: ReturnType<typeof vi.fn> };
     render(<Library />);
-    const rows = await screen.findAllByTestId("row");
+    await screen.findAllByTestId("row");
     await u.type(screen.getByLabelText("league ใหม่"), "Hardcore, Standard");
     await u.click(screen.getByText("เปลี่ยน league (ที่เลือก)"));
     expect(screen.getByRole("status")).toHaveTextContent("ยังไม่ได้เลือกลิงก์");
-    await u.click(within(rows[0]).getByLabelText("เลือก"));
+    await u.click(within(rowOf("a")).getByLabelText("เลือก"));
     await u.click(screen.getByText("เพิ่มสำเนาทุก league"));
     expect(m.changeLeague).toHaveBeenCalledWith(["a"], ["Hardcore", " Standard"], true);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyFilters, filterLinks } from "./filter";
+import { emptyFilters, filterLinks, groupLinks, statCounts, UNGROUPED } from "./filter";
 import type { LinkView } from "./types";
 
 const mk = (id: string, p: Partial<LinkView> = {}): LinkView => ({
@@ -32,5 +32,41 @@ describe("filterLinks", () => {
     expect(f({ sort: "group" })).toEqual(["c", "a", "b"]);
     expect(f({ sort: "prio" })).toEqual(["b", "c", "a"]);
     expect(f({ sort: "opens" })[0]).toBe("b");
+  });
+});
+
+describe("stat filters and grouping", () => {
+  const st = (id: string, role: "req" | "wt" | "cnt" | "not" | "off") => ({ id, role, weight: null, min: null, max: null, group_min: null });
+  const bd = (...s: ReturnType<typeof st>[]) => ({ stats: s, category: "", base_type: "", eq: [] });
+  const L = [
+    mk("a", { group: "CoC / Helmet", bd: bd(st("s1", "req"), st("s2", "wt")) }),
+    mk("b", { group: "CoC / Ring", bd: bd(st("s1", "req"), st("s3", "off")) }),
+    mk("c", { group: "", bd: bd(st("s2", "cnt"), st("s4", "not")) }),
+    mk("d", { kind: "other", league: "" }),
+  ];
+  const f = (p: Partial<typeof emptyFilters>) => filterLinks(L, { ...emptyFilters, ...p }).map((l) => l.id);
+
+  it("include all / any, exclude", () => {
+    expect(f({ inc: ["s1"] })).toEqual(["a", "b"]);
+    expect(f({ inc: ["s1", "s2"] })).toEqual(["a"]);
+    expect(f({ inc: ["s1", "s2"], mode: "any" })).toEqual(["a", "b", "c"]);
+    expect(f({ exc: ["s2"] })).toEqual(["b", "d"]);
+  });
+  it("disabled stats count only with incOff; not-role never counts", () => {
+    expect(f({ inc: ["s3"] })).toEqual([]);
+    expect(f({ inc: ["s3"], incOff: true })).toEqual(["b"]);
+    expect(f({ inc: ["s4"] })).toEqual([]);
+  });
+  it("facet counts follow the other filters but not the stat ones", () => {
+    const c = statCounts(L, { ...emptyFilters, inc: ["s2"], q: "" });
+    expect(c.get("s1")).toBe(2);
+    expect(c.get("s3")).toBeUndefined();
+    const only = statCounts(L, { ...emptyFilters, group: "CoC / Ring" });
+    expect([...only.keys()]).toEqual(["s1"]);
+  });
+  it("groups by path, variant, none; ungrouped last", () => {
+    expect(groupLinks(L, "group").map(([n, v]) => [n, v.length])).toEqual([["CoC / Helmet", 1], ["CoC / Ring", 1], [UNGROUPED, 2]]);
+    expect(groupLinks(L, "variant").map(([n]) => n)).toEqual(["CoC", UNGROUPED]);
+    expect(groupLinks(L, "none")).toHaveLength(1);
   });
 });

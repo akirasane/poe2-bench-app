@@ -1,9 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
+import type { Master, RatesAuto, RatesCfg, RatesView, StatsAuto, StatsStatus, WatchCfg, BridgeInfo, Built, BuilderState, StatEntry, Bulk, BulkOps, BulkPreview, BrowserProfile, ImportResult, Library, Link, Preview, RunArgs } from "./types";
 
 export const api = {
   get: () => invoke<Library>("library_get"),
   import: (name: string, text: string) => invoke<ImportResult>("library_import", { name, text }),
+  addToGroup: (group: string, text: string) => invoke<ImportResult>("library_add_to_group", { group, text }),
+  renameGroup: (from: string, to: string) => invoke<number>("library_rename_group", { from, to }),
+  masterGet: () => invoke<Master>("master_get"),
+  masterSave: (master: Master) => invoke<Master>("master_save", { master }),
   update: (link: Link) => invoke<boolean>("library_update", { link }),
   remove: (ids: string[]) => invoke<number>("library_delete", { ids }),
   bulk: (ids: string[], bulk: Bulk) => invoke<number>("library_bulk", { ids, bulk }),
@@ -13,6 +17,7 @@ export const api = {
     invoke<{ changed: number; added: number; kept: number }>("library_change_league", { ids, leagues, expand }),
   convertGz: (ids: string[]) => invoke<[number, number]>("library_convert_gz", { ids }),
   deleteSpec: (spec: string) => invoke<number>("library_delete_spec", { spec }),
+  exportText: () => invoke<string>("library_export_text"),
   exportJson: () => invoke<string>("library_export_json"),
   bulkPreview: (ids: string[], ops: BulkOps) => invoke<BulkPreview>("bulk_preview", { ids, ops }),
   bulkApply: (ids: string[], ops: BulkOps) => invoke<number>("bulk_apply", { ids, ops }),
@@ -30,6 +35,14 @@ export const api = {
   watchCfgSet: (cfg: WatchCfg) => invoke<void>("watch_cfg_set", { cfg }),
   scriptCheck: (src: string) => invoke<void>("script_check", { src }),
   scriptTemplates: () => invoke<[string, string][]>("script_templates"),
+  statsStatus: () => invoke<StatsStatus>("stats_status"),
+  statsRefresh: () => invoke<StatsStatus>("stats_refresh"),
+  statsAuto: () => invoke<StatsAuto>("stats_auto"),
+  statsAck: () => invoke<void>("stats_ack"),
+  ratesGet: () => invoke<RatesView>("rates_get"),
+  ratesCfgSet: (cfg: RatesCfg) => invoke<RatesView>("rates_cfg_set", { cfg }),
+  ratesRefresh: () => invoke<RatesView>("rates_refresh"),
+  ratesAuto: () => invoke<RatesAuto>("rates_auto"),
   statsLoad: (refresh: boolean) => invoke<StatEntry[]>("stats_load", { refresh }),
   builderDefault: () => invoke<BuilderState>("builder_default"),
   builderFromUrl: (url: string) => invoke<BuilderState>("builder_from_url", { url }),
